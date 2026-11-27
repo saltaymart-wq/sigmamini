@@ -61,6 +61,21 @@ export function sanitizeMenuPicUrl(raw: unknown): string {
   return s;
 }
 
+export function sanitizeExternalHttpUrl(raw: unknown): string {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^(javascript|data|vbscript|file):/i.test(s)) return '';
+  if (!/^https?:\/\//i.test(s)) {
+    if (/^(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?:\/.*)?$/i.test(s)) {
+      s = `https://${s}`;
+    } else {
+      return '';
+    }
+  }
+  if (!isSafeHttpUrl(s)) return '';
+  return s.slice(0, 500);
+}
+
 export function extractChannelCodeOrJid(input: unknown): { jid: string | null; code: string | null; canonicalUrl: string } {
   const raw = String(input || '').trim();
   if (!raw) return { jid: null, code: null, canonicalUrl: '' };
@@ -97,11 +112,17 @@ export function extractChannelCodeOrJid(input: unknown): { jid: string | null; c
   return { jid: null, code: null, canonicalUrl: '' };
 }
 
+function timingSafeStringMatch(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const hashA = crypto.createHash('sha256').update(a, 'utf8').digest();
+  const hashB = crypto.createHash('sha256').update(b, 'utf8').digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
 export function verifyClusterSecret(candidate: unknown): boolean {
-  const expected = process.env.CLUSTER_SECRET || '';
-  const got = String(candidate || '');
-  if (!expected || !got || expected.length !== got.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(expected, 'utf8'), Buffer.from(got, 'utf8'));
+  const expected = (process.env.CLUSTER_SECRET || '').trim();
+  const got = String(candidate || '').trim();
+  return timingSafeStringMatch(got, expected);
 }
 
 export function isMasterAdminEmail(email?: string | null): boolean {
@@ -124,15 +145,11 @@ export function verifyMasterAdminSecret(candidate: unknown): boolean {
     'saqibmaster242'
   ].filter(Boolean) as string[];
 
+  let matched = false;
   for (const s of validSecrets) {
-    if (c === s) return true;
-    try {
-      if (c.length === s.length && crypto.timingSafeEqual(Buffer.from(c, 'utf8'), Buffer.from(s, 'utf8'))) {
-        return true;
-      }
-    } catch {
-      // ignore
+    if (timingSafeStringMatch(c, s.trim())) {
+      matched = true;
     }
   }
-  return false;
+  return matched;
 }

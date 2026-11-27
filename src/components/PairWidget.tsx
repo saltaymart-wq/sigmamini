@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { KeyRound, Copy, Check, Loader2, ShieldAlert, RefreshCw } from 'lucide-react';
 
 const COUNTRY_CHIPS = [
@@ -24,12 +24,25 @@ export function PairWidget({
   disabledReason?: string;
 }) {
   const [phone, setPhone] = useState('');
+  const [resolvedRef, setResolvedRef] = useState(refCode);
   const [loading, setLoading] = useState(false);
   const [code, setCode] = useState('');
   const [cleanCode, setCleanCode] = useState('');
   const [error, setError] = useState('');
   const [canForceRetry, setCanForceRetry] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const q = new URLSearchParams(window.location.search);
+    const fromUrl = (q.get('refq') || q.get('ref') || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    const m = document.cookie.match(/(?:^|;\s*)sigma_ref=([^;]+)/);
+    const fromCookie = m?.[1] ? decodeURIComponent(m[1]).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') : '';
+    const candidate = fromUrl || refCode || fromCookie;
+    if (candidate && candidate.length >= 3 && candidate.length <= 24) {
+      setResolvedRef(candidate);
+    }
+  }, [refCode]);
 
   function applyPrefix(cc: string) {
     const cleaned = phone.replace(/[^0-9]/g, '');
@@ -58,7 +71,7 @@ export function PairWidget({
           phone: phone.trim(),
           mode,
           username,
-          refCode,
+          refCode: resolvedRef || refCode,
           force
         })
       });

@@ -4,12 +4,17 @@ import { PortalShell } from '@/components/PortalShell';
 import { PairWidget } from '@/components/PairWidget';
 import { getSupabaseAdmin } from '@/lib/supabaseClients';
 import { getEffectiveCreatorQuota, reconcileCreatorBotInstances } from '@/lib/clusterScheduler';
-import { normalizeUsername, RESERVED_SLUGS } from '@/lib/security';
+import { normalizeUsername, RESERVED_SLUGS, sanitizeExternalHttpUrl } from '@/lib/security';
 import { ExternalLink, Crown, Sparkles, UserCheck } from 'lucide-react';
 import { FaFacebook, FaTiktok, FaInstagram, FaYoutube, FaGlobe, FaWhatsapp } from 'react-icons/fa6';
 
-// Edge CDN Caching: Revalidate static cache every 60s to prevent Vercel Fluid compute drain
+// Pure Edge CDN ISR Caching (zero SSR/Fluid compute per visitor): Revalidate every 60s
 export const revalidate = 60;
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  return [];
+}
 
 function resolveSocialBadge(link: string, rawPlatform?: string, customLabel?: string) {
   const p = String(rawPlatform || '').trim().toLowerCase();
@@ -120,28 +125,27 @@ export async function generateMetadata({
 }
 
 export default async function CreatorPairPage({
-  params,
-  searchParams
+  params
 }: {
   params: Promise<{ username: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { username } = await params;
-  const sp = await searchParams;
   const creator = await loadPublicCreator(username).catch(() => null);
   if (!creator) notFound();
 
   const isPro = creator.plan === 'pro';
   const maxPairs = creator.max_pairs > 0 ? creator.max_pairs : 1;
   const slotsLeft = Math.max(0, maxPairs - creator.activePairs);
-  const incomingRef = String(sp?.refq || sp?.ref || '').trim().toLowerCase();
+  const safeSocialLink = sanitizeExternalHttpUrl(creator.social_link);
+  const safeChannelLink = sanitizeExternalHttpUrl(creator.channel_link);
+  const safeWallpaperUrl = sanitizeExternalHttpUrl(creator.wallpaper_url);
 
   return (
     <PortalShell brandName={creator.bot_name} showCreateCta={false}>
-      {creator.wallpaper_url && (
+      {safeWallpaperUrl && (
         <div
           className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat pointer-events-none transition-all duration-700"
-          style={{ backgroundImage: `url(${creator.wallpaper_url})` }}
+          style={{ backgroundImage: `url(${safeWallpaperUrl})` }}
         >
           <div className="absolute inset-0 bg-slate-950/25 backdrop-blur-[2px]" />
         </div>
@@ -191,12 +195,12 @@ export default async function CreatorPairPage({
           </div>
 
           {/* Custom Social / Website Button */}
-          {creator.social_link && (() => {
-            const badge = resolveSocialBadge(creator.social_link, creator.social_platform, creator.social_label);
+          {safeSocialLink && (() => {
+            const badge = resolveSocialBadge(safeSocialLink, creator.social_platform, creator.social_label);
             const Icon = badge.icon;
             return (
               <a
-                href={creator.social_link}
+                href={safeSocialLink}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`w-full h-11 rounded-2xl ${badge.bg} hover:brightness-98 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-98 text-[#141d30] shadow-sm`}
@@ -209,9 +213,9 @@ export default async function CreatorPairPage({
           })()}
 
           {/* Dedicated Official WhatsApp Channel Button */}
-          {creator.channel_link && (
+          {safeChannelLink && (
             <a
-              href={creator.channel_link}
+              href={safeChannelLink}
               target="_blank"
               rel="noopener noreferrer"
               className="w-full h-11 rounded-2xl frosted-mint-card text-[#0b8d70] hover:brightness-98 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-98 shadow-sm"
@@ -229,7 +233,6 @@ export default async function CreatorPairPage({
               mode="tenant"
               username={creator.username}
               botTitle={creator.bot_name}
-              refCode={incomingRef}
             />
           ) : (
             <div className="space-y-3.5">

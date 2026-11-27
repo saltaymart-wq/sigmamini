@@ -8,7 +8,6 @@ import {
   Sparkles,
   Radio,
   Search,
-  Loader2,
   RefreshCw,
   Ban,
   CheckCircle2,
@@ -74,23 +73,29 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
   const [searchQuery, setSearchQuery] = useState('');
   const [tabFilter, setTabFilter] = useState<'all' | 'free' | 'pro' | 'banned'>('all');
 
-  const fetchDashboard = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    setActionMsg('');
+  const getAuthHeaders = useCallback(async (includeJson = false) => {
+    const headers: Record<string, string> = {};
+    if (includeJson) headers['Content-Type'] = 'application/json';
+    if (masterKey) headers['x-master-key'] = masterKey;
+
     try {
-      const headers: Record<string, string> = {};
-
-      if (masterKey) {
-        headers['x-master-key'] = masterKey;
-      }
-
       const supabase = getSupabaseBrowser();
       const { data: sess } = await supabase.auth.getSession();
       if (sess.session?.access_token) {
         headers['Authorization'] = `Bearer ${sess.session.access_token}`;
       }
+    } catch {
+      // ignore if supabase not active
+    }
+    return headers;
+  }, [masterKey]);
 
+  const fetchDashboard = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    setActionMsg('');
+    try {
+      const headers = await getAuthHeaders(false);
       const res = await fetch('/api/admin/mradmin', { headers });
       const json = await res.json();
 
@@ -106,7 +111,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
     } finally {
       setLoading(false);
     }
-  }, [masterKey]);
+  }, [getAuthHeaders]);
 
   useEffect(() => {
     fetchDashboard();
@@ -116,12 +121,10 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
     const nextVal = !oneAccountPerIp;
     setLoading(true);
     try {
+      const headers = await getAuthHeaders(true);
       const res = await fetch('/api/admin/mradmin', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-master-key': masterKey
-        },
+        headers,
         body: JSON.stringify({ action: 'toggle_antiabuse', enabled: nextVal })
       });
       const json = await res.json();
@@ -139,17 +142,15 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
     const nextVal = !currentSuspended;
     setLoading(true);
     try {
+      const headers = await getAuthHeaders(true);
       const res = await fetch('/api/admin/mradmin', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-master-key': masterKey
-        },
+        headers,
         body: JSON.stringify({ action: 'toggle_suspension', creatorId, suspend: nextVal })
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Action failed');
-      setActionMsg(`Creator ${nextVal ? 'BANNED / SUSPENDED' : 'UNBANNED / ACTIVATED'}!`);
+      setActionMsg(`Creator ${nextVal ? 'BANNED / SUSPENDED (Live Bots Disconnected)' : 'UNBANNED / ACTIVATED'}!`);
       fetchDashboard();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Action failed');
@@ -161,12 +162,10 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
     setLoading(true);
     try {
       const maxPairs = plan === 'pro' ? 8 : 1;
+      const headers = await getAuthHeaders(true);
       const res = await fetch('/api/admin/mradmin', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-master-key': masterKey
-        },
+        headers,
         body: JSON.stringify({ action: 'set_plan', creatorId, plan, maxPairs })
       });
       const json = await res.json();
@@ -180,22 +179,20 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
   }
 
   async function handleDeleteCreator(creatorId: string, username: string) {
-    if (!confirm(`Are you sure you want to permanently delete creator @${username}? This cannot be undone.`)) {
+    if (!confirm(`Are you sure you want to permanently delete creator @${username}? This will also disconnect their active bots.`)) {
       return;
     }
     setLoading(true);
     try {
+      const headers = await getAuthHeaders(true);
       const res = await fetch('/api/admin/mradmin', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-master-key': masterKey
-        },
+        headers,
         body: JSON.stringify({ action: 'delete_creator', creatorId })
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Delete failed');
-      setActionMsg(`Creator @${username} deleted.`);
+      setActionMsg(`Creator @${username} deleted and active bots disconnected.`);
       fetchDashboard();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Delete failed');
@@ -348,7 +345,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-extrabold text-[#141d30] flex items-center gap-2">
             <Users className="w-4 h-4 text-[#226bff]" />
-            <span>Creators & Bots Management ({filteredCreators.length})</span>
+            <span>Creators &amp; Bots Management ({filteredCreators.length})</span>
           </h2>
 
           {/* Filter Tabs */}
@@ -389,7 +386,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
               <tr className="glass-subpanel border-b border-white/60 text-[#3d506b] font-extrabold">
                 <th className="py-3 px-3.5">Creator / Bot</th>
                 <th className="py-3 px-3.5">Owner Contact</th>
-                <th className="py-3 px-3.5">Plan & Slots</th>
+                <th className="py-3 px-3.5">Plan &amp; Slots</th>
                 <th className="py-3 px-3.5">Referrals</th>
                 <th className="py-3 px-3.5">Reg. IP</th>
                 <th className="py-3 px-3.5">Status</th>

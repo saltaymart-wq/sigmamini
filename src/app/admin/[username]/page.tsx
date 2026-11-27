@@ -342,7 +342,7 @@ export default function CreatorAdminPage({
                 </span>
               </div>
 
-              <div className="grid grid-cols-5 gap-1.5 p-1 rounded-2xl glass-subpanel">
+              <div className="flex flex-wrap gap-1.5 p-1.5 rounded-2xl glass-subpanel">
                 {[
                   { id: 'facebook', label: 'Facebook', icon: FaFacebook, color: 'text-[#1877f2]' },
                   { id: 'tiktok', label: 'TikTok', icon: FaTiktok, color: 'text-black dark:text-white' },
@@ -357,15 +357,15 @@ export default function CreatorAdminPage({
                       key={item.id}
                       type="button"
                       onClick={() => setSocialPlatform(item.id)}
-                      className={`h-9 px-1 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer ${
+                      className={`h-9 px-3 flex-1 min-w-[92px] rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
                         active
-                          ? 'frosted-seg-active shadow-sm border border-white'
+                          ? 'frosted-seg-active shadow-sm border border-white text-[#141d30]'
                           : 'hover:bg-white/40 text-[#5c708e]'
                       }`}
                       title={item.label}
                     >
                       <Icon className={`w-3.5 h-3.5 ${item.color} shrink-0`} />
-                      <span className="truncate hidden sm:inline">{item.label}</span>
+                      <span className="whitespace-nowrap">{item.label}</span>
                     </button>
                   );
                 })}

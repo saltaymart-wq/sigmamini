@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { PortalShell } from '@/components/PortalShell';
 import { MasterAdminGate } from '@/components/mradmin/MasterAdminGate';
+import { getSupabaseBrowser } from '@/lib/supabaseClients';
 import { Loader2 } from 'lucide-react';
 
 /**
@@ -14,7 +15,7 @@ import { Loader2 } from 'lucide-react';
  * completely isolated chunk.
  *
  * The client browser NEVER downloads the MasterAdminDashboard chunk until
- * the user has authenticated with the verified master password.
+ * the backend confirms authentication (via Master Key OR Superadmin Email).
  */
 const MasterAdminDashboard = dynamic(
   () => import('@/components/mradmin/MasterAdminDashboard'),
@@ -35,32 +36,48 @@ export default function MasterAdminPage() {
   const [checkingSaved, setCheckingSaved] = useState(true);
 
   useEffect(() => {
-    // Check if a valid master key was previously saved in this browser
-    const saved = typeof window !== 'undefined' ? localStorage.getItem('sigma_mradmin_key') || '' : '';
-    if (!saved) {
-      setCheckingSaved(false);
-      return;
-    }
+    let active = true;
 
-    // Verify key with backend before loading the chunk
-    fetch('/api/admin/mradmin', {
-      headers: { 'x-master-key': saved }
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data && data.success) {
-          setMasterKey(saved);
+    async function verifyExistingSession() {
+      const headers: Record<string, string> = {};
+      const savedKey = typeof window !== 'undefined' ? localStorage.getItem('sigma_mradmin_key') || '' : '';
+      if (savedKey) headers['x-master-key'] = savedKey;
+
+      try {
+        const supabase = getSupabaseBrowser();
+        const { data: sess } = await supabase.auth.getSession();
+        if (sess.session?.access_token) {
+          headers['Authorization'] = `Bearer ${sess.session.access_token}`;
+        }
+      } catch {
+        // ignore if no supabase session
+      }
+
+      if (!headers['x-master-key'] && !headers['Authorization']) {
+        if (active) setCheckingSaved(false);
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/admin/mradmin', { headers });
+        const data = await res.json();
+        if (active && res.ok && data?.success) {
+          if (savedKey) setMasterKey(savedKey);
           setIsAuthed(true);
-        } else {
+        } else if (savedKey) {
           localStorage.removeItem('sigma_mradmin_key');
         }
-      })
-      .catch(() => {
-        localStorage.removeItem('sigma_mradmin_key');
-      })
-      .finally(() => {
-        setCheckingSaved(false);
-      });
+      } catch {
+        if (savedKey) localStorage.removeItem('sigma_mradmin_key');
+      } finally {
+        if (active) setCheckingSaved(false);
+      }
+    }
+
+    void verifyExistingSession();
+    return () => {
+      active = false;
+    };
   }, []);
 
   function handleLogout() {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedCreatorFromRequest, getSupabaseAdmin } from '@/lib/supabaseClients';
 import { isMasterAdminEmail, normalizePhone } from '@/lib/security';
+import { decryptPhone, getPhoneLookupValues } from '@/lib/cryptoPhone';
 
 export async function POST(req: NextRequest) {
   try {
@@ -17,7 +18,7 @@ export async function POST(req: NextRequest) {
     const query = admin.from('bot_instances').select('id, creator_id, phone_number, worker_node_id');
     const { data: bot } = botId
       ? await query.eq('id', botId).maybeSingle()
-      : await query.eq('phone_number', phone).maybeSingle();
+      : await query.in('phone_number', getPhoneLookupValues(phone)).maybeSingle();
 
     if (!bot) {
       return NextResponse.json({ success: false, error: 'Bot instance not found.' }, { status: 404 });
@@ -27,7 +28,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Access denied.' }, { status: 403 });
     }
 
-    if (bot.worker_node_id) {
+    const plainPhone = decryptPhone(bot.phone_number);
+
+    if (bot.worker_node_id && plainPhone) {
       const { data: worker } = await admin
         .from('worker_nodes')
         .select('base_url')
@@ -42,7 +45,7 @@ export async function POST(req: NextRequest) {
             'Content-Type': 'application/json',
             'x-cluster-secret': secret
           },
-          body: JSON.stringify({ secret, phone: bot.phone_number }),
+          body: JSON.stringify({ secret, phone: plainPhone }),
           signal: AbortSignal.timeout(5000)
         }).catch(() => {});
       }

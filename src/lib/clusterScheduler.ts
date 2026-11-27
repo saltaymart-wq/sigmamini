@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from './supabaseClients';
 import { isSafeHttpUrl } from './security';
+import { decryptPhone } from './cryptoPhone';
 
 export interface WorkerNodeRecord {
   id: string;
@@ -237,7 +238,7 @@ export async function reconcileCreatorBotInstances(creatorId: string): Promise<R
           },
           body: JSON.stringify({
             secret,
-            phones: groupBots.map((b) => b.phone_number)
+            phones: groupBots.map((b) => decryptPhone(b.phone_number))
           }),
           signal: AbortSignal.timeout(2200),
           cache: 'no-store'
@@ -249,7 +250,7 @@ export async function reconcileCreatorBotInstances(creatorId: string): Promise<R
         if (!statuses || typeof statuses !== 'object') return;
 
         for (const bot of groupBots) {
-          const st = statuses[bot.phone_number];
+          const st = statuses[decryptPhone(bot.phone_number)];
           if (!st) continue;
           const ageMs = nowMs - new Date(bot.updated_at).getTime();
           if (st.alive === false && (bot.status === 'connected' || ageMs > 25000)) {
@@ -272,4 +273,60 @@ export async function reconcileCreatorBotInstances(creatorId: string): Promise<R
   }
 
   return bots;
+}
+
+/**
+ * Disconnects all live sessions owned by a creator across Heroku worker nodes
+ * (used when banning or deleting a creator in Master Admin).
+ */
+export async function disconnectCreatorBotsOnWorkers(creatorId: string): Promise<void> {
+  const admin = getSupabaseAdmin();
+  const secret = process.env.CLUSTER_SECRET || '';
+
+  const { data: bots } = await admin
+    .from('bot_instances')
+    .select('id, phone_number, worker_node_id')
+    .eq('creator_id', creatorId)
+    .in('status', ['pairing', 'connected']);
+
+  if (!bots?.length) return;
+
+  await admin
+    .from('bot_instances')
+    .update({ status: 'disconnected', updated_at: new Date().toISOString() })
+    .eq('creator_id', creatorId);
+
+  if (!secret) return;
+
+  const workerIds = Array.from(new Set(bots.map((b) => b.worker_node_id).filter(Boolean) as string[]));
+  const workerBaseMap = new Map<string, string>();
+  if (workerIds.length > 0) {
+    const { data: dbWorkers } = await admin
+      .from('worker_nodes')
+      .select('id, base_url')
+      .in('id', workerIds);
+    for (const w of dbWorkers || []) {
+      if (w?.id && w?.base_url) {
+        workerBaseMap.set(w.id, String(w.base_url).replace(/\/+$/, ''));
+      }
+    }
+  }
+  const fallbackWorkerUrl = getConfiguredEnvWorkerUrls()[0] || 'https://sigmaminibot-8fdafb0f00ef.herokuapp.com';
+
+  await Promise.allSettled(
+    bots.map((b) => {
+      const plainPhone = decryptPhone(b.phone_number);
+      const baseUrl = (b.worker_node_id && workerBaseMap.get(b.worker_node_id)) || fallbackWorkerUrl;
+      if (!plainPhone || !baseUrl) return Promise.resolve();
+      return fetch(`${baseUrl}/internal/session-disconnect`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-cluster-secret': secret
+        },
+        body: JSON.stringify({ secret, phone: plainPhone }),
+        signal: AbortSignal.timeout(4500)
+      });
+    })
+  );
 }

@@ -7,10 +7,12 @@ import crypto from 'crypto';
  *    cryptographically independent 256-bit keys for AES-256-GCM encryption
  *    and HMAC-SHA256 blind indexing.
  * 2. Blind Indexing (HMAC): Computes a one-way deterministic hash of phone
- *    digits so the database can perform O(1) lookups and duplicate checks
- *    without exposing raw phone numbers.
- * 3. AES-256-GCM Reversible Encryption: Stored in database columns as
- *    `enc:v1:<iv_hex>:<authTag_hex>:<ciphertext_hex>`.
+ *    digits so the database can perform O(1) lookups without exposing raw numbers.
+ * 3. AES-256-GCM Encryption:
+ *    - `encryptPhone`: Randomized 12-byte IV (`enc:v1:<iv>:<tag>:<ct>`) for `creators.owner_number`.
+ *    - `encryptPhoneDeterministic`: Synthetic IV derived from HMAC-SHA256(hmacKey, digits)
+ *      for unique/lookup columns (`bot_instances.phone_number`, `referrals.referred_phone`)
+ *      so PostgreSQL UNIQUE constraints and `.eq()` queries work natively without exposing digits.
  * 4. Transparent Fallback: Handles legacy unencrypted rows seamlessly.
  */
 
@@ -20,27 +22,28 @@ const HMAC_KEY_LEN = 32; // 256 bits for HMAC-SHA256
 
 function getMasterSecret(): string {
   return (
-    process.env.CLUSTER_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.PHONE_CRYPTO_SECRET ||
+    process.env.CLUSTER_SECRET ||
     'saqib_cluster_secure_mesh_2026'
-  );
+  ).trim();
 }
 
 function getSalt(): string {
-  return process.env.PHONE_CRYPTO_SALT || 'sigma_saas_phone_kdf_salt_2026';
+  return (process.env.PHONE_CRYPTO_SALT || 'sigma_saas_phone_kdf_salt_2026').trim();
 }
 
+let cachedMaterialKey = '';
 let cachedAesKey: Buffer | null = null;
 let cachedHmacKey: Buffer | null = null;
 
 function getDerivedKeys(): { aesKey: Buffer; hmacKey: Buffer } {
-  if (cachedAesKey && cachedHmacKey) {
-    return { aesKey: cachedAesKey, hmacKey: cachedHmacKey };
-  }
-
   const secret = getMasterSecret();
   const salt = getSalt();
+  const materialKey = `${secret}::${salt}`;
+
+  if (cachedMaterialKey === materialKey && cachedAesKey && cachedHmacKey) {
+    return { aesKey: cachedAesKey, hmacKey: cachedHmacKey };
+  }
 
   // Derive 64 bytes total: first 32 for AES-256-GCM, next 32 for HMAC-SHA256
   const derived = crypto.pbkdf2Sync(
@@ -51,6 +54,7 @@ function getDerivedKeys(): { aesKey: Buffer; hmacKey: Buffer } {
     'sha256'
   );
 
+  cachedMaterialKey = materialKey;
   cachedAesKey = derived.subarray(0, AES_KEY_LEN);
   cachedHmacKey = derived.subarray(AES_KEY_LEN, AES_KEY_LEN + HMAC_KEY_LEN);
 
@@ -79,18 +83,16 @@ export function computePhoneHmac(rawPhone: string): string {
 }
 
 /**
- * Reversibly encrypts a phone number using AES-256-GCM keyed via PBKDF2.
- * Uses a unique 12-byte random IV and 16-byte authentication tag per encryption.
+ * Encrypts a phone number with randomized IV using AES-256-GCM keyed via PBKDF2.
+ * Ideal for `creators.owner_number` so duplicate owner numbers look distinct in DB.
  * Format: `enc:v1:<iv_hex>:<authTag_hex>:<cipherText_hex>`
  */
 export function encryptPhone(rawPhone: string): string {
+  if (String(rawPhone || '').startsWith('enc:v1:')) {
+    return String(rawPhone);
+  }
   const digits = normalizePhoneDigits(rawPhone);
   if (!digits) return '';
-
-  // If already encrypted, return as-is
-  if (String(rawPhone).startsWith('enc:v1:')) {
-    return rawPhone;
-  }
 
   const { aesKey } = getDerivedKeys();
   const iv = crypto.randomBytes(12); // 96-bit standard IV for GCM
@@ -105,7 +107,42 @@ export function encryptPhone(rawPhone: string): string {
 }
 
 /**
- * Decrypts a phone number encrypted with `encryptPhone`.
+ * Deterministically encrypts a phone number using SIV (Synthetic IV derived from HMAC-SHA256).
+ * Same digits + same key ALWAYS yield the exact same ciphertext, preserving SQL UNIQUE
+ * constraints (`bot_instances.phone_number`, `referrals.referred_phone`) while hiding
+ * raw digits behind PBKDF2 + HMAC + AES-256-GCM.
+ */
+export function encryptPhoneDeterministic(rawPhone: string): string {
+  if (String(rawPhone || '').startsWith('enc:v1:')) {
+    return String(rawPhone);
+  }
+  const digits = normalizePhoneDigits(rawPhone);
+  if (!digits) return '';
+
+  const { aesKey, hmacKey } = getDerivedKeys();
+  const iv = crypto.createHmac('sha256', hmacKey).update(digits).digest().subarray(0, 12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', aesKey, iv);
+
+  let encrypted = cipher.update(digits, 'utf8', 'hex');
+  encrypted += cipher.final('hex');
+
+  const authTag = cipher.getAuthTag();
+
+  return `enc:v1:${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted}`;
+}
+
+/**
+ * Returns both deterministic encrypted value and raw digits for backward-compatible DB `.in()` lookups.
+ */
+export function getPhoneLookupValues(rawPhone: string): string[] {
+  const digits = normalizePhoneDigits(rawPhone);
+  if (!digits) return [];
+  const enc = encryptPhoneDeterministic(digits);
+  return enc && enc !== digits ? [enc, digits] : [digits];
+}
+
+/**
+ * Decrypts a phone number encrypted with `encryptPhone` or `encryptPhoneDeterministic`.
  * Backwards-compatible: if stored value is a legacy unencrypted phone number,
  * it returns the clean digits directly.
  */
@@ -136,19 +173,18 @@ export function decryptPhone(storedValue: string): string {
 
     return decrypted;
   } catch {
-    // Return original string if decipher fails
     return val;
   }
 }
 
 /**
- * Masks a phone number for privacy display: e.g. +92 300 •••• 567
+ * Masks a phone number for privacy display: e.g. +9230****567
  */
 export function maskPhone(phoneOrEncrypted: string): string {
   const decrypted = decryptPhone(phoneOrEncrypted);
-  if (!decrypted || decrypted.length < 7) return decrypted;
+  if (!decrypted || decrypted.length < 7) return '+***';
 
   const prefix = decrypted.slice(0, 4);
   const suffix = decrypted.slice(-3);
-  return `+${prefix} •••• ${suffix}`;
+  return `+${prefix}****${suffix}`;
 }

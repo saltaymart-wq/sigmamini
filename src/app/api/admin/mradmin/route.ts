@@ -3,6 +3,7 @@ import { getAuthenticatedCreatorFromRequest, getSupabaseAdmin } from '@/lib/supa
 import { isMasterAdminEmail, verifyMasterAdminSecret } from '@/lib/security';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { decryptPhone } from '@/lib/cryptoPhone';
+import { disconnectCreatorBotsOnWorkers } from '@/lib/clusterScheduler';
 
 async function authorizeMasterAdmin(req: NextRequest) {
   const clientIp = req.headers.get('cf-connecting-ip')
@@ -199,12 +200,9 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: error.message }, { status: 400 });
       }
 
-      // If banning, immediately disconnect their bots
+      // If banning, immediately disconnect live bots on workers & DB
       if (suspend) {
-        await admin
-          .from('bot_instances')
-          .update({ status: 'disconnected', updated_at: new Date().toISOString() })
-          .eq('creator_id', creatorId);
+        await disconnectCreatorBotsOnWorkers(creatorId);
       }
 
       return NextResponse.json({ success: true, creatorId, is_suspended: suspend });
@@ -237,6 +235,9 @@ export async function POST(req: NextRequest) {
       if (!creatorId) {
         return NextResponse.json({ success: false, error: 'creatorId is required.' }, { status: 400 });
       }
+
+      // Disconnect live worker bots first before removing creator
+      await disconnectCreatorBotsOnWorkers(creatorId).catch(() => {});
 
       // Delete from DB and auth
       await admin.from('creators').delete().eq('id', creatorId);

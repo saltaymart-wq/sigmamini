@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabaseClients';
 import { isValidPhone, normalizePhone, normalizeUsername } from '@/lib/security';
-import { decryptPhone } from '@/lib/cryptoPhone';
+import {
+  computePhoneHmac,
+  decryptPhone,
+  encryptPhoneDeterministic,
+  getPhoneLookupValues
+} from '@/lib/cryptoPhone';
 import { getEffectiveCreatorQuota, reconcileCreatorBotInstances, selectBestWorkerNode } from '@/lib/clusterScheduler';
 
 export async function POST(req: NextRequest) {
@@ -86,7 +91,7 @@ export async function POST(req: NextRequest) {
 
       // Reconcile against live worker sockets so disconnected WhatsApp sessions release slot immediately
       const activeList = await reconcileCreatorBotInstances(c.id);
-      const alreadyOwnedSamePhone = activeList.some((b) => b.phone_number === phone);
+      const alreadyOwnedSamePhone = activeList.some((b) => decryptPhone(b.phone_number) === phone);
 
       if (!alreadyOwnedSamePhone && activeList.length >= allowedPairs) {
         const remaining = Math.max(0, 15 - (c.verified_referrals_count || 0));
@@ -101,11 +106,15 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const encPhone = encryptPhoneDeterministic(phone);
+    const phoneHmac = computePhoneHmac(phone);
+    const lookupPhones = getPhoneLookupValues(phone);
+
     // Check if phone is already paired on a worker so we reuse/clean same node if force re-pairing
     const { data: existingPhoneRow } = await admin
       .from('bot_instances')
-      .select('worker_node_id, creator_id')
-      .eq('phone_number', phone)
+      .select('id, phone_number, worker_node_id, creator_id')
+      .in('phone_number', lookupPhones)
       .maybeSingle();
 
     const worker = await selectBestWorkerNode();
@@ -176,14 +185,26 @@ export async function POST(req: NextRequest) {
       }, { status: pairRes.status >= 400 ? pairRes.status : 502 });
     }
 
-    await admin.from('bot_instances').upsert({
-      phone_number: phone,
+    // Remove legacy plaintext duplicate if migrating an old phone row to PBKDF2 ciphertext
+    if (existingPhoneRow?.id && existingPhoneRow.phone_number !== encPhone) {
+      await admin.from('bot_instances').delete().eq('id', existingPhoneRow.id);
+    }
+
+    const instancePayload: Record<string, unknown> = {
+      phone_number: encPhone,
+      phone_hmac: phoneHmac,
       creator_id: creatorRecord?.id || existingPhoneRow?.creator_id || null,
       worker_node_id: worker.id.startsWith('env-') ? null : worker.id,
       pending_referral: refCode || null,
       status: 'pairing',
       updated_at: new Date().toISOString()
-    }, { onConflict: 'phone_number' });
+    };
+
+    const { error: upsertErr } = await admin.from('bot_instances').upsert(instancePayload, { onConflict: 'phone_number' });
+    if (upsertErr && /column.*phone_hmac.*does not exist/i.test(upsertErr.message)) {
+      delete instancePayload.phone_hmac;
+      await admin.from('bot_instances').upsert(instancePayload, { onConflict: 'phone_number' });
+    }
 
     const cleanCode = String(pairData.pairingCode).replace(/[^A-Za-z0-9]/g, '');
     const formattedCode = cleanCode.match(/.{1,4}/g)?.join('-') || cleanCode;

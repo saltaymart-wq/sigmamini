@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { Lock, LogIn, Loader2 } from 'lucide-react';
 
 interface MasterAdminGateProps {
@@ -12,8 +13,8 @@ interface MasterAdminGateProps {
  * Ultra-lightweight Zero-Knowledge Gatekeeper.
  *
  * This component is all the browser initially downloads on /mradmin.
- * Zero admin tables, zero creator schemas, and zero platform control actions
- * exist in this initial chunk.
+ * Zero admin keys, zero admin tables, zero creator schemas, and zero platform
+ * control actions exist in this initial chunk.
  */
 export function MasterAdminGate({ onAuthSuccess, initialError }: MasterAdminGateProps) {
   const [keyInput, setKeyInput] = useState('');
@@ -59,9 +60,9 @@ export function MasterAdminGate({ onAuthSuccess, initialError }: MasterAdminGate
         <Lock className="w-7 h-7 text-[#0b8d70]" />
       </div>
       <div>
-        <h1 className="text-2xl font-black text-[#141d30]">Master Superadmin</h1>
+        <h1 className="text-2xl font-black text-[#141d30]">Master Admin Console</h1>
         <p className="text-xs text-[#526582] mt-1">
-          Zero-Knowledge Root Gate: Dashboard code is cryptographically protected and lazy-loaded only upon verified authentication.
+          Zero-Knowledge Root Gate: Dashboard code is isolated and lazy-loaded only after verified authentication.
         </p>
       </div>
 
@@ -78,7 +79,8 @@ export function MasterAdminGate({ onAuthSuccess, initialError }: MasterAdminGate
             type="password"
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
-            placeholder="Enter master key (saqibmaster242)..."
+            placeholder="Enter Master Admin Key..."
+            autoComplete="current-password"
             autoFocus
             className="frosted-input w-full h-11 px-3.5 rounded-2xl font-mono text-sm font-semibold"
           />
@@ -90,13 +92,16 @@ export function MasterAdminGate({ onAuthSuccess, initialError }: MasterAdminGate
           className="cta-liquid-btn w-full h-11 rounded-2xl text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg active:scale-98 transition"
         >
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
-          <span>Verify & Decrypt Dashboard</span>
+          <span>Verify &amp; Unlock Console</span>
         </button>
       </form>
 
-      <p className="text-[11px] text-[#5c708e] pt-2">
-        Protected with PBKDF2 + HMAC blind indexing and dynamic code-splitting.
-      </p>
+      <div className="pt-2 border-t border-white/60 text-[11px] text-[#5c708e] flex items-center justify-between gap-2">
+        <span>Protected by PBKDF2 + HMAC &amp; React Lazy</span>
+        <Link href="/login" className="text-[#226bff] font-bold hover:underline">
+          Superadmin Email Login &rarr;
+        </Link>
+      </div>
     </div>
   );
 }

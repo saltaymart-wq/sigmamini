@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabaseClients';
 import { normalizePhone, verifyClusterSecret } from '@/lib/security';
+import { getPhoneLookupValues } from '@/lib/cryptoPhone';
 
 const ALLOWED_STATUSES = new Set(['connected', 'disconnected', 'logged_out']);
 
@@ -21,13 +22,14 @@ export async function POST(req: NextRequest) {
     }
 
     const admin = getSupabaseAdmin();
+    const lookupPhones = getPhoneLookupValues(phone);
     await admin
       .from('bot_instances')
       .update({
         status,
         updated_at: new Date().toISOString()
       })
-      .eq('phone_number', phone);
+      .in('phone_number', lookupPhones);
 
     return NextResponse.json({ success: true, phone, status });
   } catch (err: unknown) {

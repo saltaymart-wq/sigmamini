@@ -4,12 +4,12 @@ import {
   extractChannelCodeOrJid,
   isMasterAdminEmail,
   isValidPhone,
-  maskPhone,
   normalizePhone,
   normalizeUsername,
+  sanitizeExternalHttpUrl,
   sanitizeMenuPicUrl
 } from '@/lib/security';
-import { encryptPhone, decryptPhone, computePhoneHmac } from '@/lib/cryptoPhone';
+import { encryptPhone, decryptPhone, computePhoneHmac, maskPhone } from '@/lib/cryptoPhone';
 import { getEffectiveCreatorQuota, notifyWorkersRefreshTenant, reconcileCreatorBotInstances } from '@/lib/clusterScheduler';
 
 export async function GET(
@@ -200,14 +200,13 @@ export async function PATCH(
       updates.social_platform = ['facebook', 'tiktok', 'instagram', 'youtube', 'website'].includes(p) ? p : 'website';
     }
     if (body.socialLink !== undefined) {
-      updates.social_link = String(body.socialLink || '').trim().slice(0, 500);
+      updates.social_link = sanitizeExternalHttpUrl(body.socialLink);
     }
     if (body.socialLabel !== undefined) {
       updates.social_label = String(body.socialLabel || '').trim().slice(0, 60);
     }
     if (body.wallpaperUrl !== undefined) {
-      const rawWall = String(body.wallpaperUrl || '').trim();
-      updates.wallpaper_url = (rawWall.startsWith('https://') || rawWall.startsWith('http://')) ? rawWall.slice(0, 500) : '';
+      updates.wallpaper_url = sanitizeExternalHttpUrl(body.wallpaperUrl);
     }
 
     let { data: updatedCreator, error } = await admin

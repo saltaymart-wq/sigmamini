@@ -163,11 +163,17 @@ export async function POST(req: NextRequest) {
 
     let { error: insertErr } = await admin.from('creators').insert(creatorPayload);
 
-    // Graceful fallback if phone_hmac, registration_ip, or device_id columns not migrated yet
-    if (insertErr && /column.*does not exist/i.test(insertErr.message)) {
-      delete creatorPayload.phone_hmac;
-      delete creatorPayload.registration_ip;
-      delete creatorPayload.device_id;
+    // Selective column fallback so missing migration columns (e.g. phone_hmac before 005) never drop existing columns
+    for (let attempt = 0; attempt < 3 && insertErr && /column.*does not exist/i.test(insertErr.message); attempt++) {
+      const colMatch = insertErr.message.match(/column\s+["']?([a-z0-9_]+)["']?/i);
+      const missingCol = colMatch?.[1];
+      if (missingCol && Object.prototype.hasOwnProperty.call(creatorPayload, missingCol)) {
+        delete creatorPayload[missingCol];
+      } else {
+        delete creatorPayload.phone_hmac;
+        delete creatorPayload.registration_ip;
+        delete creatorPayload.device_id;
+      }
       const retry = await admin.from('creators').insert(creatorPayload);
       insertErr = retry.error;
     }

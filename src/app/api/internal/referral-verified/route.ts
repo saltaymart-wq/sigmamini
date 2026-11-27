@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabaseClients';
 import { normalizePhone, normalizeUsername, verifyClusterSecret } from '@/lib/security';
-import { decryptPhone, computePhoneHmac } from '@/lib/cryptoPhone';
+import {
+  computePhoneHmac,
+  decryptPhone,
+  encryptPhoneDeterministic,
+  getPhoneLookupValues
+} from '@/lib/cryptoPhone';
 
 export async function POST(req: NextRequest) {
   try {
@@ -21,26 +26,40 @@ export async function POST(req: NextRequest) {
     }
 
     const admin = getSupabaseAdmin();
+    const encPhone = encryptPhoneDeterministic(phone);
+    const phoneHmac = computePhoneHmac(phone);
+    const lookupPhones = getPhoneLookupValues(phone);
 
-    // Mark session live connected in bot_instances
+    // Mark session live connected in bot_instances (supports encrypted & legacy plaintext rows)
     const { data: existingInstance } = await admin
       .from('bot_instances')
-      .select('id, pending_referral, creator_id')
-      .eq('phone_number', phone)
+      .select('id, phone_number, pending_referral, creator_id')
+      .in('phone_number', lookupPhones)
       .maybeSingle();
 
     if (!refCode && existingInstance?.pending_referral) {
       refCode = normalizeUsername(existingInstance.pending_referral);
     }
 
-    await admin.from('bot_instances').upsert({
-      phone_number: phone,
+    if (existingInstance?.id && existingInstance.phone_number !== encPhone) {
+      await admin.from('bot_instances').delete().eq('id', existingInstance.id);
+    }
+
+    const instanceUpsert: Record<string, unknown> = {
+      phone_number: encPhone,
+      phone_hmac: phoneHmac,
       creator_id: body.creatorId || existingInstance?.creator_id || null,
       worker_node_id: workerNodeId,
       status: 'connected',
       last_connected_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
-    }, { onConflict: 'phone_number' });
+    };
+
+    const { error: upsertErr } = await admin.from('bot_instances').upsert(instanceUpsert, { onConflict: 'phone_number' });
+    if (upsertErr && /column.*phone_hmac.*does not exist/i.test(upsertErr.message)) {
+      delete instanceUpsert.phone_hmac;
+      await admin.from('bot_instances').upsert(instanceUpsert, { onConflict: 'phone_number' });
+    }
 
     if (!refCode) {
       return NextResponse.json({ success: true, verified: false, reason: 'no_referral_attached' });
@@ -66,20 +85,28 @@ export async function POST(req: NextRequest) {
     const { data: alreadyVerified } = await admin
       .from('referrals')
       .select('id')
-      .eq('referred_phone', phone)
+      .in('referred_phone', lookupPhones)
       .maybeSingle();
 
     if (alreadyVerified) {
       return NextResponse.json({ success: true, verified: false, reason: 'phone_already_counted' });
     }
 
-    const { error: refInsertErr } = await admin.from('referrals').insert({
+    const refInsertPayload: Record<string, unknown> = {
       referrer_id: referrer.id,
       referrer_username: referrer.username,
-      referred_phone: phone,
+      referred_phone: encPhone,
+      phone_hmac: phoneHmac,
       bot_source: botSource,
       worker_node_id: workerNodeId
-    });
+    };
+
+    let { error: refInsertErr } = await admin.from('referrals').insert(refInsertPayload);
+    if (refInsertErr && /column.*phone_hmac.*does not exist/i.test(refInsertErr.message)) {
+      delete refInsertPayload.phone_hmac;
+      const retry = await admin.from('referrals').insert(refInsertPayload);
+      refInsertErr = retry.error;
+    }
 
     if (refInsertErr) {
       // Unique race condition or duplicate handled cleanly
