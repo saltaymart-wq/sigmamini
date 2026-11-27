@@ -163,17 +163,34 @@ export async function PATCH(
       updates.channel_name = String(body.channelName || '').trim().slice(0, 64);
     }
 
-    const { error } = await admin
+    const { data: updatedCreator, error } = await admin
       .from('creators')
       .update(updates)
-      .eq('id', creator.id);
+      .eq('id', creator.id)
+      .select('id, username, bot_name, owner_name, owner_number, menu_pic_url, channel_link, channel_jid')
+      .single();
 
     if (error) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     }
 
     // Push instant live reload to any worker hosting this creator's bots
-    notifyWorkersRefreshTenant(creator.id).catch(() => {});
+    notifyWorkersRefreshTenant(
+      creator.id,
+      updatedCreator
+        ? {
+            creatorId: updatedCreator.id,
+            username: updatedCreator.username,
+            botName: updatedCreator.bot_name,
+            ownerName: updatedCreator.owner_name,
+            ownerNumber: updatedCreator.owner_number,
+            menuPicUrl: updatedCreator.menu_pic_url,
+            channelLink: updatedCreator.channel_link,
+            channelJid: updatedCreator.channel_jid,
+            channelName: updatedCreator.bot_name
+          }
+        : null
+    ).catch(() => {});
 
     return NextResponse.json({ success: true });
   } catch (err: unknown) {

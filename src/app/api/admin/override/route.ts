@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
 
     if (action === 'grant_pro' || action === 'set_quota') {
       const username = normalizeUsername(body.username);
-      const maxPairs = Math.max(0, Math.min(100, Number(body.maxPairs ?? 8)));
+      const maxPairs = Math.max(0, Math.min(8, Number(body.maxPairs ?? 8)));
       const plan = maxPairs > 0 ? 'pro' : 'free';
       const { error } = await admin
         .from('creators')

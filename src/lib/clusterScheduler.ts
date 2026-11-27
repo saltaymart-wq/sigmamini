@@ -111,7 +111,10 @@ export async function selectBestWorkerNode(): Promise<WorkerNodeRecord | null> {
   return nodes[0] || null;
 }
 
-export async function notifyWorkersRefreshTenant(creatorId: string): Promise<void> {
+export async function notifyWorkersRefreshTenant(
+  creatorId: string,
+  tenantConfig?: Record<string, unknown> | null
+): Promise<void> {
   const secret = process.env.CLUSTER_SECRET || '';
   if (!secret || !creatorId) return;
 
@@ -138,12 +141,14 @@ export async function notifyWorkersRefreshTenant(creatorId: string): Promise<voi
           'Content-Type': 'application/json',
           'x-cluster-secret': secret
         },
-        body: JSON.stringify({ creatorId, secret }),
+        body: JSON.stringify({ creatorId, secret, ...(tenantConfig ? { tenantConfig } : {}) }),
         signal: AbortSignal.timeout(4500)
       })
     )
   );
 }
+
+export const STRICT_MAX_BOTS_PER_CREATOR = 8;
 
 export function getEffectiveCreatorQuota(creator: {
   plan?: string | null;
@@ -156,8 +161,8 @@ export function getEffectiveCreatorQuota(creator: {
   }
   const refs = Number(creator?.verified_referrals_count || 0);
   const isPro = creator?.plan === 'pro' || refs >= 15;
-  const minQuota = isPro ? 8 : 1;
-  const maxPairs = Math.max(minQuota, Number(creator?.max_pairs || 0));
+  const minQuota = isPro ? STRICT_MAX_BOTS_PER_CREATOR : 1;
+  const maxPairs = Math.min(STRICT_MAX_BOTS_PER_CREATOR, Math.max(minQuota, Number(creator?.max_pairs || 0)));
   return { isPro, maxPairs };
 }
 

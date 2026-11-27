@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS public.creators (
   channel_jid TEXT DEFAULT '',
   channel_name TEXT DEFAULT '',
   plan TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'pro')),
-  max_pairs INTEGER NOT NULL DEFAULT 1 CHECK (max_pairs >= 0 AND max_pairs <= 100),
+  max_pairs INTEGER NOT NULL DEFAULT 1 CHECK (max_pairs >= 0 AND max_pairs <= 8),
   verified_referrals_count INTEGER NOT NULL DEFAULT 0 CHECK (verified_referrals_count >= 0),
   referred_by TEXT DEFAULT NULL,
   is_suspended BOOLEAN NOT NULL DEFAULT FALSE,
@@ -115,7 +115,7 @@ BEGIN
   SET
     verified_referrals_count = v_count,
     plan = CASE WHEN v_count >= 15 THEN 'pro' ELSE plan END,
-    max_pairs = CASE WHEN v_count >= 15 THEN GREATEST(max_pairs, 8) ELSE max_pairs END,
+    max_pairs = CASE WHEN v_count >= 15 THEN LEAST(8, GREATEST(max_pairs, 8)) ELSE LEAST(8, max_pairs) END,
     updated_at = NOW()
   WHERE id = NEW.referrer_id;
 

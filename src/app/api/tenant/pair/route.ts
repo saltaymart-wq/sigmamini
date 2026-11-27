@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
               menuPicUrl: creatorRecord.menu_pic_url,
               channelLink: creatorRecord.channel_link,
               channelJid: creatorRecord.channel_jid,
-              channelName: creatorRecord.channel_name || creatorRecord.bot_name
+              channelName: creatorRecord.bot_name
             }
           : null
       }),
