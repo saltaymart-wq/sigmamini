@@ -1,0 +1,106 @@
+import crypto from 'crypto';
+
+export const RESERVED_SLUGS = new Set([
+  'admin', 'api', 'create', 'login', 'signup', 'register', 'dashboard',
+  'pair', 'pool', 'health', 'ping', 'static', 'assets', '_next', 'public',
+  'robots', 'sitemap', 'favicon', 'icon'
+]);
+
+export function normalizeUsername(raw: unknown): string {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^@+/, '')
+    .replace(/[^a-z0-9_-]/g, '');
+}
+
+export function isValidUsername(username: string): boolean {
+  return /^[a-z0-9_-]{3,24}$/.test(username) && !RESERVED_SLUGS.has(username);
+}
+
+export function normalizePhone(raw: unknown): string {
+  let clean = String(raw || '').replace(/[^0-9]/g, '');
+  if (clean.startsWith('00')) clean = clean.slice(2);
+  else if (clean.startsWith('0') && clean.length >= 10) clean = '92' + clean.slice(1);
+  else if (clean.startsWith('3') && clean.length === 10) clean = '92' + clean;
+  return clean;
+}
+
+export function isValidPhone(digits: string): boolean {
+  return /^[1-9][0-9]{9,14}$/.test(digits);
+}
+
+export function maskPhone(digits: string): string {
+  const clean = String(digits || '').replace(/[^0-9]/g, '');
+  if (clean.length < 7) return '+***';
+  return `+${clean.slice(0, 4)}****${clean.slice(-3)}`;
+}
+
+export function isSafeHttpUrl(raw: unknown, allowedHosts?: string[]): boolean {
+  try {
+    const u = new URL(String(raw || '').trim());
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+    const host = u.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1') {
+      return process.env.NODE_ENV !== 'production';
+    }
+    if (Array.isArray(allowedHosts) && allowedHosts.length > 0) {
+      return allowedHosts.some((h) => host === h || host.endsWith('.' + h));
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function sanitizeMenuPicUrl(raw: unknown): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (!isSafeHttpUrl(s, ['ik.imagekit.io'])) return '';
+  return s;
+}
+
+export function extractChannelCodeOrJid(input: unknown): { jid: string | null; code: string | null; canonicalUrl: string } {
+  const raw = String(input || '').trim();
+  if (!raw) return { jid: null, code: null, canonicalUrl: '' };
+
+  const jidMatch = raw.match(/([0-9]{10,}@newsletter)/i);
+  if (jidMatch) {
+    return { jid: jidMatch[1], code: null, canonicalUrl: raw };
+  }
+
+  const urlMatch = raw.match(/whatsapp\.com\/channel\/([A-Za-z0-9_-]{8,})/i);
+  if (urlMatch) {
+    return {
+      jid: null,
+      code: urlMatch[1],
+      canonicalUrl: `https://whatsapp.com/channel/${urlMatch[1]}`
+    };
+  }
+
+  if (/^[A-Za-z0-9_-]{12,}$/.test(raw)) {
+    return {
+      jid: null,
+      code: raw,
+      canonicalUrl: `https://whatsapp.com/channel/${raw}`
+    };
+  }
+
+  return { jid: null, code: null, canonicalUrl: '' };
+}
+
+export function verifyClusterSecret(candidate: unknown): boolean {
+  const expected = process.env.CLUSTER_SECRET || '';
+  const got = String(candidate || '');
+  if (!expected || !got || expected.length !== got.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(expected, 'utf8'), Buffer.from(got, 'utf8'));
+}
+
+export function isMasterAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const allow = String(process.env.MASTER_ADMIN_EMAILS || '')
+    .split(/[\s,]+/)
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return allow.includes(email.trim().toLowerCase());
+}
