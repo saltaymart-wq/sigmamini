@@ -9,6 +9,7 @@ import {
   normalizeUsername,
   sanitizeMenuPicUrl
 } from '@/lib/security';
+import { encryptPhone, decryptPhone, computePhoneHmac } from '@/lib/cryptoPhone';
 import { getEffectiveCreatorQuota, notifyWorkersRefreshTenant, reconcileCreatorBotInstances } from '@/lib/clusterScheduler';
 
 export async function GET(
@@ -80,6 +81,7 @@ export async function GET(
         success: true,
         creator: {
           ...creator,
+          owner_number: decryptPhone(creator.owner_number),
           social_platform: creator.social_platform || 'website',
           social_link: creator.social_link || '',
           social_label: creator.social_label || '',
@@ -176,7 +178,8 @@ export async function PATCH(
       if (!isValidPhone(normalized)) {
         return NextResponse.json({ success: false, error: 'Invalid owner phone number.' }, { status: 400 });
       }
-      updates.owner_number = normalized;
+      updates.owner_number = encryptPhone(normalized);
+      updates.phone_hmac = computePhoneHmac(normalized);
     }
     if (body.menuPicUrl !== undefined) {
       updates.menu_pic_url = sanitizeMenuPicUrl(body.menuPicUrl);
@@ -216,6 +219,7 @@ export async function PATCH(
 
     if (error && /column.*does not exist/i.test(error.message)) {
       const safeUpdates = { ...updates };
+      delete safeUpdates.phone_hmac;
       delete safeUpdates.social_platform;
       delete safeUpdates.social_link;
       delete safeUpdates.social_label;
@@ -243,7 +247,7 @@ export async function PATCH(
             username: updatedCreator.username,
             botName: updatedCreator.bot_name,
             ownerName: updatedCreator.owner_name,
-            ownerNumber: updatedCreator.owner_number,
+            ownerNumber: decryptPhone(updatedCreator.owner_number),
             menuPicUrl: updatedCreator.menu_pic_url,
             channelLink: updatedCreator.channel_link,
             channelJid: updatedCreator.channel_jid,

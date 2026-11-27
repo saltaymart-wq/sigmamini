@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedCreatorFromRequest, getSupabaseAdmin } from '@/lib/supabaseClients';
 import { isMasterAdminEmail, verifyMasterAdminSecret } from '@/lib/security';
 import { checkRateLimit } from '@/lib/rateLimit';
+import { decryptPhone } from '@/lib/cryptoPhone';
 
 async function authorizeMasterAdmin(req: NextRequest) {
   const clientIp = req.headers.get('cf-connecting-ip')
@@ -124,6 +125,7 @@ export async function GET(req: NextRequest) {
 
     const creatorsWithCounts = creatorList.map((c) => ({
       ...c,
+      owner_number: decryptPhone(c.owner_number),
       activeBotsCount: botCountMap.get(c.id) || 0
     }));
 

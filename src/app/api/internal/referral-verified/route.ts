@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabaseClients';
 import { normalizePhone, normalizeUsername, verifyClusterSecret } from '@/lib/security';
+import { decryptPhone, computePhoneHmac } from '@/lib/cryptoPhone';
 
 export async function POST(req: NextRequest) {
   try {
@@ -56,7 +57,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Anti-fraud check #1: Creator cannot refer their own WhatsApp owner number
-    if (normalizePhone(referrer.owner_number) === phone) {
+    const decryptedOwner = decryptPhone(referrer.owner_number);
+    if (normalizePhone(decryptedOwner) === phone) {
       return NextResponse.json({ success: true, verified: false, reason: 'self_referral_blocked' });
     }
 

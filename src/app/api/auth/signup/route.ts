@@ -9,6 +9,7 @@ import {
   sanitizeMenuPicUrl
 } from '@/lib/security';
 import { checkRateLimit } from '@/lib/rateLimit';
+import { encryptPhone, computePhoneHmac } from '@/lib/cryptoPhone';
 
 export async function POST(req: NextRequest) {
   try {
@@ -137,13 +138,17 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
+    const phoneHmac = computePhoneHmac(ownerNumber);
+    const encryptedOwner = encryptPhone(ownerNumber);
+
     const creatorPayload: Record<string, unknown> = {
       id: createdAuth.user.id,
       username,
       email,
       bot_name: botName,
       owner_name: ownerName,
-      owner_number: ownerNumber,
+      owner_number: encryptedOwner,
+      phone_hmac: phoneHmac,
       menu_pic_url: menuPicUrl,
       channel_link: chLink || '',
       channel_jid: chJid || '',
@@ -158,8 +163,9 @@ export async function POST(req: NextRequest) {
 
     let { error: insertErr } = await admin.from('creators').insert(creatorPayload);
 
-    // Graceful fallback if registration_ip or device_id columns not migrated yet
+    // Graceful fallback if phone_hmac, registration_ip, or device_id columns not migrated yet
     if (insertErr && /column.*does not exist/i.test(insertErr.message)) {
+      delete creatorPayload.phone_hmac;
       delete creatorPayload.registration_ip;
       delete creatorPayload.device_id;
       const retry = await admin.from('creators').insert(creatorPayload);

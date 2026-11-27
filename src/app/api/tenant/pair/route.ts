@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabaseClients';
 import { isValidPhone, normalizePhone, normalizeUsername } from '@/lib/security';
+import { decryptPhone } from '@/lib/cryptoPhone';
 import { getEffectiveCreatorQuota, reconcileCreatorBotInstances, selectBestWorkerNode } from '@/lib/clusterScheduler';
 
 export async function POST(req: NextRequest) {
@@ -154,7 +155,7 @@ export async function POST(req: NextRequest) {
               username: creatorRecord.username,
               botName: creatorRecord.bot_name,
               ownerName: creatorRecord.owner_name,
-              ownerNumber: creatorRecord.owner_number,
+              ownerNumber: decryptPhone(creatorRecord.owner_number),
               menuPicUrl: creatorRecord.menu_pic_url,
               channelLink: creatorRecord.channel_link,
               channelJid: creatorRecord.channel_jid,
