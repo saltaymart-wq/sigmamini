@@ -3,7 +3,8 @@ import crypto from 'crypto';
 export const RESERVED_SLUGS = new Set([
   'admin', 'api', 'create', 'login', 'signup', 'register', 'dashboard',
   'pair', 'pool', 'health', 'ping', 'static', 'assets', '_next', 'public',
-  'robots', 'sitemap', 'favicon', 'icon'
+  'robots', 'sitemap', 'favicon', 'icon', 'about', 'faq', 'whatsapp-bot',
+  'og-image', 'og-imagepng'
 ]);
 
 export function normalizeUsername(raw: unknown): string {
@@ -98,7 +99,7 @@ export function verifyClusterSecret(candidate: unknown): boolean {
 
 export function isMasterAdminEmail(email?: string | null): boolean {
   if (!email) return false;
-  const allow = String(process.env.MASTER_ADMIN_EMAILS || '')
+  const allow = String(process.env.MASTER_ADMIN_EMAILS || 'admin@mrsaqib.me')
     .split(/[\s,]+/)
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);

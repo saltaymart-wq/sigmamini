@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
       channel_jid: chJid || '',
       channel_name: botName,
       plan: 'free',
-      max_pairs: 0,
+      max_pairs: 1,
       verified_referrals_count: 0,
       referred_by: validReferrer
     });

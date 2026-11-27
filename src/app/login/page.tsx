@@ -49,60 +49,68 @@ export default function LoginPage() {
   }
 
   return (
-    <PortalShell>
-      <div className="max-w-md mx-auto rounded-3xl border border-sky-500/20 bg-slate-900/75 backdrop-blur-xl p-7 shadow-2xl">
-        <div className="flex items-center gap-2.5 mb-5">
-          <div className="h-10 w-10 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center">
-            <Lock className="w-5 h-5 text-sky-400" />
+    <PortalShell showCreateCta={false} compact>
+      <div className="frosted-ios-card rounded-[28px] p-6 sm:p-7">
+        <div className="frosted-segmented p-1 rounded-full grid grid-cols-2 gap-1 mb-5">
+          <Link
+            href="/create"
+            className="h-10 rounded-full text-xs sm:text-sm font-bold text-[#4c607e] flex items-center justify-center"
+          >
+            Create Account
+          </Link>
+          <span className="h-10 rounded-full text-xs sm:text-sm font-bold frosted-seg-active flex items-center justify-center">
+            Login
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3 mb-5">
+          <div className="h-10 w-10 rounded-2xl frosted-mint-card flex items-center justify-center shrink-0">
+            <Lock className="w-5 h-5 text-[#0b8d70]" />
           </div>
           <div>
-            <h1 className="text-xl font-black text-white">Creator Admin Login</h1>
-            <p className="text-xs text-slate-400">Apni 8-slot PRO dashboard &amp; branding open karein</p>
+            <h1 className="text-lg font-black text-[#141d30]">Bot Studio Login</h1>
+            <p className="text-xs text-[#526582]">Apne bot slots &amp; branding manage karein</p>
           </div>
         </div>
 
         {error && (
-          <div className="mb-4 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-300">
-            ❌ {error}
+          <div className="mb-4 frosted-blush-card rounded-2xl p-3 text-xs font-semibold text-[#9a2b37]">
+            {error}
           </div>
         )}
 
-        <form onSubmit={handleLogin} className="space-y-4">
+        <form onSubmit={handleLogin} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Email</label>
+            <label className="block text-xs font-bold text-[#3d506b] mb-1.5">Email Address</label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@gmail.com"
-              className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 outline-none text-white text-sm"
+              className="frosted-input w-full h-12 px-4 rounded-2xl text-sm font-medium placeholder:text-[#8ea0b8]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Password</label>
+            <label className="block text-xs font-bold text-[#3d506b] mb-1.5">Password</label>
             <input
               type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 outline-none text-white text-sm"
+              className="frosted-input w-full h-12 px-4 rounded-2xl text-sm font-medium placeholder:text-[#8ea0b8]"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
+            className="cta-liquid-btn w-full h-12 rounded-2xl text-white font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-            <span>Sign In to Admin Panel</span>
+            <span>Sign In</span>
           </button>
         </form>
-
-        <p className="mt-5 text-center text-xs text-slate-400">
-          Naya bot banana hai? <Link href="/create" className="text-sky-400 font-semibold hover:underline">Create Your Own Bot</Link>
-        </p>
       </div>
     </PortalShell>
   );

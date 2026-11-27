@@ -144,3 +144,126 @@ export async function notifyWorkersRefreshTenant(creatorId: string): Promise<voi
     )
   );
 }
+
+export function getEffectiveCreatorQuota(creator: {
+  plan?: string | null;
+  max_pairs?: number | null;
+  verified_referrals_count?: number | null;
+  is_suspended?: boolean | null;
+}) {
+  if (creator?.is_suspended) {
+    return { isPro: false, maxPairs: 0 };
+  }
+  const refs = Number(creator?.verified_referrals_count || 0);
+  const isPro = creator?.plan === 'pro' || refs >= 15;
+  const minQuota = isPro ? 8 : 1;
+  const maxPairs = Math.max(minQuota, Number(creator?.max_pairs || 0));
+  return { isPro, maxPairs };
+}
+
+export interface ReconciledBotRow {
+  id: string;
+  phone_number: string;
+  worker_node_id: string | null;
+  status: string;
+  updated_at: string;
+}
+
+/**
+ * Reconciles bot_instances with live worker sockets so disconnected WhatsApp bots
+ * automatically release creator slots for instant re-pairing.
+ */
+export async function reconcileCreatorBotInstances(creatorId: string): Promise<ReconciledBotRow[]> {
+  const admin = getSupabaseAdmin();
+
+  const stalePairingCutoff = new Date(Date.now() - 75 * 1000).toISOString();
+  await admin
+    .from('bot_instances')
+    .delete()
+    .eq('creator_id', creatorId)
+    .eq('status', 'pairing')
+    .lt('updated_at', stalePairingCutoff);
+
+  const { data: rows } = await admin
+    .from('bot_instances')
+    .select('id, phone_number, worker_node_id, status, updated_at')
+    .eq('creator_id', creatorId)
+    .in('status', ['pairing', 'connected']);
+
+  const bots = (rows || []) as ReconciledBotRow[];
+  const secret = process.env.CLUSTER_SECRET || '';
+  if (!bots.length || !secret) return bots;
+
+  const workerIds = Array.from(new Set(bots.map((b) => b.worker_node_id).filter(Boolean) as string[]));
+  const workerBaseMap = new Map<string, string>();
+
+  if (workerIds.length > 0) {
+    const { data: dbWorkers } = await admin
+      .from('worker_nodes')
+      .select('id, base_url')
+      .in('id', workerIds);
+    for (const w of dbWorkers || []) {
+      if (w?.id && w?.base_url) {
+        workerBaseMap.set(w.id, String(w.base_url).replace(/\/+$/, ''));
+      }
+    }
+  }
+
+  const fallbackWorkerUrl = getConfiguredEnvWorkerUrls()[0] || 'https://sigmaminibot-8fdafb0f00ef.herokuapp.com';
+  const groupedPhones = new Map<string, ReconciledBotRow[]>();
+  for (const bot of bots) {
+    const baseUrl = (bot.worker_node_id && workerBaseMap.get(bot.worker_node_id)) || fallbackWorkerUrl;
+    const list = groupedPhones.get(baseUrl) || [];
+    list.push(bot);
+    groupedPhones.set(baseUrl, list);
+  }
+
+  const deadIds: string[] = [];
+  const nowMs = Date.now();
+
+  await Promise.all(
+    Array.from(groupedPhones.entries()).map(async ([baseUrl, groupBots]) => {
+      try {
+        const res = await fetch(`${baseUrl}/internal/check-sessions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-cluster-secret': secret
+          },
+          body: JSON.stringify({
+            secret,
+            phones: groupBots.map((b) => b.phone_number)
+          }),
+          signal: AbortSignal.timeout(2200),
+          cache: 'no-store'
+        });
+        if (!res.ok) return;
+        const json = await res.json().catch(() => null);
+        const statuses = json?.statuses as Record<string, { alive?: boolean }> | undefined;
+        if (!statuses || typeof statuses !== 'object') return;
+
+        for (const bot of groupBots) {
+          const st = statuses[bot.phone_number];
+          if (!st) continue;
+          const ageMs = nowMs - new Date(bot.updated_at).getTime();
+          if (st.alive === false && (bot.status === 'connected' || ageMs > 25000)) {
+            deadIds.push(bot.id);
+          }
+        }
+      } catch {
+        // Keep rows untouched if worker temporarily timed out
+      }
+    })
+  );
+
+  if (deadIds.length > 0) {
+    await admin
+      .from('bot_instances')
+      .update({ status: 'disconnected', updated_at: new Date().toISOString() })
+      .in('id', deadIds);
+    const deadSet = new Set(deadIds);
+    return bots.filter((b) => !deadSet.has(b.id));
+  }
+
+  return bots;
+}

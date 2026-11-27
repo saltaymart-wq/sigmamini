@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { PortalShell } from '@/components/PortalShell';
 import { ImageKitUploader } from '@/components/ImageKitUploader';
 import { getSupabaseBrowser } from '@/lib/supabaseClients';
-import { Copy, Check, Crown, Lock, Trash2, Loader2, Save, RefreshCw, ExternalLink } from 'lucide-react';
+import { Copy, Check, Crown, Sparkles, Trash2, Loader2, Save, RefreshCw, ExternalLink, Lock } from 'lucide-react';
 
 interface CreatorData {
   id: string;
@@ -80,7 +80,7 @@ export default function CreatorAdminPage({
       });
       const json = await res.json();
       if (res.status === 401 || res.status === 403) {
-        setError(json.error || 'Is admin dashboard ke liye sahi owner account se login karein.');
+        setError(json.error || 'Apne sahi owner account se login karein.');
         return;
       }
       if (!res.ok || !json.success) {
@@ -146,7 +146,7 @@ export default function CreatorAdminPage({
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Save failed.');
-      setSaveMsg('✅ Settings saved & synced to live bot workers!');
+      setSaveMsg('Settings saved & synced live!');
       loadDashboard();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Save error.');
@@ -177,10 +177,10 @@ export default function CreatorAdminPage({
 
   if (loading) {
     return (
-      <PortalShell>
-        <div className="py-24 text-center">
-          <Loader2 className="w-8 h-8 text-sky-400 animate-spin mx-auto mb-3" />
-          <p className="text-sm text-slate-400">Loading creator dashboard...</p>
+      <PortalShell compact>
+        <div className="py-20 text-center">
+          <Loader2 className="w-8 h-8 text-[#0b8d70] animate-spin mx-auto mb-3" />
+          <p className="text-xs font-semibold text-[#5c708e]">Loading bot studio...</p>
         </div>
       </PortalShell>
     );
@@ -188,15 +188,17 @@ export default function CreatorAdminPage({
 
   if (authRequired) {
     return (
-      <PortalShell>
-        <div className="max-w-md mx-auto text-center rounded-3xl border border-slate-800 bg-slate-900/75 p-8 space-y-4">
-          <Lock className="w-10 h-10 text-amber-400 mx-auto" />
-          <h1 className="text-xl font-black text-white">Creator Login Required</h1>
-          <p className="text-xs text-slate-400">
-            <code>/admin{slug}</code> access karne ke liye apne Creator Email/Password se login karein.
+      <PortalShell compact>
+        <div className="frosted-ios-card rounded-[28px] p-7 text-center space-y-4">
+          <div className="w-12 h-12 mx-auto rounded-2xl frosted-mint-card flex items-center justify-center">
+            <Lock className="w-6 h-6 text-[#0b8d70]" />
+          </div>
+          <h1 className="text-xl font-black text-[#141d30]">Creator Login Required</h1>
+          <p className="text-xs text-[#526582]">
+            Apne @{slug} bot ko manage karne ke liye email/password se sign in karein.
           </p>
-          <Link href="/login" className="inline-block px-6 py-3 rounded-xl bg-sky-500 text-white font-bold text-sm">
-            Login Now
+          <Link href="/create" className="cta-liquid-btn inline-flex items-center justify-center h-11 px-6 rounded-2xl text-white font-bold text-sm">
+            Login / Account
           </Link>
         </div>
       </PortalShell>
@@ -205,9 +207,9 @@ export default function CreatorAdminPage({
 
   if (!creator) {
     return (
-      <PortalShell>
-        <div className="max-w-lg mx-auto rounded-3xl border border-rose-500/35 bg-rose-500/10 p-6 text-sm text-rose-200">
-          ❌ {error || 'Dashboard inaccessible.'}
+      <PortalShell compact>
+        <div className="frosted-blush-card rounded-[24px] p-6 text-sm font-semibold text-[#9a2b37]">
+          {error || 'Dashboard inaccessible.'}
         </div>
       </PortalShell>
     );
@@ -216,45 +218,50 @@ export default function CreatorAdminPage({
   const origin = typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sigmamini.vercel.app');
   const refUrl = `${origin}/${creator.username}?refq=${creator.username}`;
   const pct = Math.min(100, Math.round((creator.verified_referrals_count / 15) * 100));
-  const isPro = creator.plan === 'pro' && creator.max_pairs > 0;
+  const isPro = creator.plan === 'pro';
 
   return (
-    <PortalShell brandName={`${creator.bot_name} Admin`}>
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+    <PortalShell brandName={`${creator.bot_name} Studio`}>
+      <div className="space-y-4 sm:space-y-5">
+        <div className="frosted-ios-card rounded-[28px] p-5 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/25 mb-2">
-              {isPro ? <Crown className="w-3.5 h-3.5 text-amber-400" /> : <Lock className="w-3.5 h-3.5" />}
-              <span>{isPro ? `PRO PLAN (${creator.activePairs}/${creator.max_pairs} Bots)` : 'FREE PLAN (0 Bots — Earn 15 Refs)'}</span>
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full frosted-mint-card text-[#0b8d70] mb-1.5">
+              {isPro ? <Crown className="w-3.5 h-3.5 text-amber-500" /> : <Sparkles className="w-3.5 h-3.5" />}
+              <span>
+                {isPro
+                  ? `PRO · ${creator.activePairs}/${creator.max_pairs} Bots`
+                  : `FREE · ${creator.activePairs}/${creator.max_pairs || 1} Slot`}
+              </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-white">@{creator.username} Admin Studio</h1>
+            <h1 className="text-xl sm:text-2xl font-black text-[#141d30]">@{creator.username} Studio</h1>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={loadDashboard} className="px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 inline-flex items-center gap-1.5 cursor-pointer">
+            <button onClick={loadDashboard} className="glass-control h-10 px-3.5 rounded-full text-xs font-bold text-[#141d30] inline-flex items-center gap-1.5 cursor-pointer">
               <RefreshCw className="w-3.5 h-3.5" /> Refresh
             </button>
-            <Link href={`/${creator.username}`} className="px-4 py-2.5 rounded-xl bg-sky-500 text-white text-xs font-bold inline-flex items-center gap-1.5">
-              <span>View Pair Site</span> <ExternalLink className="w-3.5 h-3.5" />
+            <Link href={`/${creator.username}`} className="cta-liquid-btn h-10 px-4 rounded-full text-white text-xs font-bold inline-flex items-center gap-1.5">
+              <span>Pair Site</span> <ExternalLink className="w-3.5 h-3.5" />
             </Link>
           </div>
         </div>
 
-        {/* Referral Unlock Card */}
-        <section className="rounded-3xl border border-emerald-500/25 bg-slate-900/75 p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <section className="frosted-mint-card rounded-[28px] p-5 space-y-3">
+          <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-white">Verified Referral Progress ({creator.verified_referrals_count} / 15)</h2>
-              <p className="text-xs text-slate-400">
-                Jab 15 unique log aapke link se Main Bot ya Mini Bot par WhatsApp connect kar lein, to 8 PRO bot slots auto-unlock honge!
+              <h2 className="text-sm sm:text-base font-extrabold text-[#141d30]">
+                Referral Progress ({creator.verified_referrals_count} / 15)
+              </h2>
+              <p className="text-xs text-[#455a76]">
+                15 verified connections par 8 PRO bots unlock ho jate hain.
               </p>
             </div>
-            <span className="text-lg font-black text-emerald-400">{pct}%</span>
+            <span className="text-base font-black text-[#0b8d70]">{pct}%</span>
           </div>
-          <div className="h-3 rounded-full bg-slate-800 overflow-hidden mb-4">
-            <div className="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all" style={{ width: `${pct}%` }} />
+          <div className="h-2.5 rounded-full bg-white/70 overflow-hidden border border-white/90">
+            <div className="h-full bg-gradient-to-r from-[#226bff] to-[#0ec89c] transition-all" style={{ width: `${pct}%` }} />
           </div>
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-slate-950/90 border border-slate-800 p-3">
-            <code className="flex-1 text-xs sm:text-sm font-mono text-sky-300 truncate">{refUrl}</code>
+          <div className="flex flex-wrap items-center gap-2 glass-subpanel rounded-2xl p-2.5">
+            <code className="flex-1 text-xs font-mono font-semibold text-[#141d30] truncate px-1">{refUrl}</code>
             <button
               type="button"
               onClick={() => {
@@ -263,67 +270,67 @@ export default function CreatorAdminPage({
                   setTimeout(() => setCopiedRef(false), 1800);
                 }).catch(() => {});
               }}
-              className="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-full frosted-seg-active font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
               {copiedRef ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedRef ? 'Copied!' : 'Copy Referral Link'}</span>
+              <span>{copiedRef ? 'Copied!' : 'Copy Link'}</span>
             </button>
           </div>
         </section>
 
-        <div className="grid lg:grid-cols-2 gap-6">
-          {/* Edit Branding */}
-          <form onSubmit={handleSaveBranding} className="rounded-3xl border border-sky-500/20 bg-slate-900/75 p-6 space-y-4">
-            <h2 className="text-lg font-bold text-white">Bot Branding &amp; Settings</h2>
-            {error && <p className="text-xs text-rose-400">❌ {error}</p>}
-            {saveMsg && <p className="text-xs text-emerald-400">{saveMsg}</p>}
+        <div className="grid lg:grid-cols-2 gap-4 sm:gap-5 items-start">
+          <form onSubmit={handleSaveBranding} className="frosted-ios-card rounded-[28px] p-5 sm:p-6 space-y-3.5">
+            <h2 className="text-base font-extrabold text-[#141d30]">Bot Branding</h2>
+            {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+            {saveMsg && <p className="text-xs font-bold text-[#0b8d70]">{saveMsg}</p>}
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Bot Name</label>
-              <input value={botName} onChange={(e) => setBotName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm" />
+              <label className="block text-xs font-bold text-[#3d506b] mb-1">Bot Name</label>
+              <input value={botName} onChange={(e) => setBotName(e.target.value)} className="frosted-input w-full h-11 px-3.5 rounded-2xl text-sm font-semibold" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Owner Name</label>
-              <input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm" />
+              <label className="block text-xs font-bold text-[#3d506b] mb-1">Owner Name</label>
+              <input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} className="frosted-input w-full h-11 px-3.5 rounded-2xl text-sm font-semibold" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Owner WhatsApp Number</label>
-              <input value={ownerNumber} onChange={(e) => setOwnerNumber(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 font-mono text-white text-sm" />
+              <label className="block text-xs font-bold text-[#3d506b] mb-1">Owner WhatsApp Number</label>
+              <input value={ownerNumber} onChange={(e) => setOwnerNumber(e.target.value)} className="frosted-input w-full h-11 px-3.5 rounded-2xl font-mono text-sm font-semibold" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Channel Link (View Channel)</label>
-              <input value={channelLink} onChange={(e) => setChannelLink(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 font-mono text-white text-sm" />
+              <label className="block text-xs font-bold text-[#3d506b] mb-1">Channel Link</label>
+              <input value={channelLink} onChange={(e) => setChannelLink(e.target.value)} className="frosted-input w-full h-11 px-3.5 rounded-2xl font-mono text-xs sm:text-sm font-semibold" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Menu Picture (ImageKit CDN)</label>
+              <label className="block text-xs font-bold text-[#3d506b] mb-1">Menu Picture</label>
               <ImageKitUploader currentUrl={menuPicUrl} onUploaded={setMenuPicUrl} />
             </div>
-            <button type="submit" disabled={saving} className="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer">
+            <button type="submit" disabled={saving} className="cta-liquid-btn w-full h-12 rounded-2xl text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 cursor-pointer">
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              <span>Save &amp; Sync Live Bots</span>
+              <span>Save Changes</span>
             </button>
           </form>
 
-          {/* Paired Bots + Referrals History */}
-          <div className="space-y-6">
-            <section className="rounded-3xl border border-slate-800 bg-slate-900/75 p-6">
-              <h2 className="text-lg font-bold text-white mb-3">Hosted Bot Slots ({creator.activePairs} / {creator.max_pairs})</h2>
+          <div className="space-y-4 sm:space-y-5">
+            <section className="frosted-ios-card rounded-[28px] p-5 sm:p-6">
+              <h2 className="text-base font-extrabold text-[#141d30] mb-3">
+                Hosted Bots ({creator.activePairs} / {creator.max_pairs || 1})
+              </h2>
               {bots.length === 0 ? (
-                <p className="text-xs text-slate-400">Abhi koi WhatsApp number hosted nahi hai.</p>
+                <p className="text-xs text-[#5c708e]">Abhi koi WhatsApp number hosted nahi hai.</p>
               ) : (
                 <div className="space-y-2.5">
                   {bots.map((b) => (
-                    <div key={b.id} className="rounded-xl bg-slate-950/80 border border-slate-800 p-3 flex items-center justify-between gap-2">
+                    <div key={b.id} className="glass-subpanel rounded-2xl p-3 flex items-center justify-between gap-2">
                       <div>
-                        <p className="text-sm font-mono font-bold text-white">{b.maskedPhone}</p>
-                        <p className="text-[11px] text-slate-400">
-                          Status: <span className={b.status === 'connected' ? 'text-emerald-400 font-semibold' : 'text-amber-300'}>{b.status}</span> • Node: {b.worker_node_id || 'auto'}
+                        <p className="text-sm font-mono font-bold text-[#141d30]">{b.maskedPhone}</p>
+                        <p className="text-[11px] text-[#526582]">
+                          Status: <span className={b.status === 'connected' ? 'text-[#0b8d70] font-bold' : 'text-amber-600 font-semibold'}>{b.status}</span> · {b.worker_node_id || 'mini-1'}
                         </p>
                       </div>
                       {b.status !== 'disconnected' && (
                         <button
                           type="button"
                           onClick={() => handleDisconnect(b.id)}
-                          className="p-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 cursor-pointer"
+                          className="p-2 rounded-xl frosted-blush-card text-rose-600 hover:brightness-95 cursor-pointer"
                           title="Disconnect Bot"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -335,16 +342,16 @@ export default function CreatorAdminPage({
               )}
             </section>
 
-            <section className="rounded-3xl border border-slate-800 bg-slate-900/75 p-6">
-              <h2 className="text-lg font-bold text-white mb-3">Recent Connected Referrals</h2>
+            <section className="frosted-ios-card rounded-[28px] p-5 sm:p-6">
+              <h2 className="text-base font-extrabold text-[#141d30] mb-3">Recent Referrals</h2>
               {referrals.length === 0 ? (
-                <p className="text-xs text-slate-400">Abhi koi verified connected referral nahi mila.</p>
+                <p className="text-xs text-[#5c708e]">Abhi koi verified connected referral nahi mila.</p>
               ) : (
                 <div className="space-y-2">
                   {referrals.map((r) => (
-                    <div key={r.id} className="flex items-center justify-between text-xs border-b border-slate-800/80 pb-2">
-                      <span className="font-mono text-slate-200">{r.maskedPhone}</span>
-                      <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 uppercase font-bold text-[10px]">
+                    <div key={r.id} className="flex items-center justify-between text-xs border-b border-white/70 pb-2">
+                      <span className="font-mono font-semibold text-[#141d30]">{r.maskedPhone}</span>
+                      <span className="px-2.5 py-0.5 rounded-full frosted-mint-card text-[#0b8d70] uppercase font-bold text-[10px]">
                         {r.botSource} connected
                       </span>
                     </div>

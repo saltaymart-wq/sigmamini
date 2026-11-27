@@ -1,7 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { KeyRound, Copy, Check, Loader2, ShieldAlert, Radio } from 'lucide-react';
+import { KeyRound, Copy, Check, Loader2, ShieldAlert, RefreshCw } from 'lucide-react';
+
+const COUNTRY_CHIPS = [
+  { code: '92', label: 'PK +92' },
+  { code: '91', label: 'IN +91' },
+  { code: '971', label: 'AE +971' },
+  { code: '44', label: 'UK +44' }
+];
 
 export function PairWidget({
   mode,
@@ -20,13 +27,20 @@ export function PairWidget({
   const [loading, setLoading] = useState(false);
   const [code, setCode] = useState('');
   const [cleanCode, setCleanCode] = useState('');
-  const [workerId, setWorkerId] = useState('');
   const [error, setError] = useState('');
+  const [canForceRetry, setCanForceRetry] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  function applyPrefix(cc: string) {
+    const cleaned = phone.replace(/[^0-9]/g, '');
+    const existing = COUNTRY_CHIPS.find((c) => cleaned.startsWith(c.code));
+    const localPart = existing ? cleaned.slice(existing.code.length) : cleaned.replace(/^0+/, '');
+    setPhone(`${cc}${localPart}`);
+  }
+
+  async function requestPair(force = false) {
     setError('');
+    setCanForceRetry(false);
     setCode('');
     setCopied(false);
 
@@ -44,21 +58,29 @@ export function PairWidget({
           phone: phone.trim(),
           mode,
           username,
-          refCode
+          refCode,
+          force
         })
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
+        if (json.alreadyConnected || res.status === 409) {
+          setCanForceRetry(true);
+        }
         throw new Error(json.error || 'Pairing code generate nahi ho saka.');
       }
       setCode(json.pairingCode);
       setCleanCode(json.cleanCode || json.pairingCode.replace(/[^A-Za-z0-9]/g, ''));
-      setWorkerId(json.workerId || 'mini-1');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Pairing error.');
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await requestPair(false);
   }
 
   async function copyCode() {
@@ -68,54 +90,70 @@ export function PairWidget({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // ignore clipboard restrictions
+      // ignore clipboard errors
     }
   }
 
   return (
-    <div className="rounded-3xl border border-sky-500/20 bg-slate-900/75 backdrop-blur-xl p-6 shadow-2xl">
+    <div className="frosted-ios-card rounded-[28px] p-5 sm:p-6">
       <div className="flex items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-2.5">
-          <div className="h-10 w-10 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center">
-            <KeyRound className="w-5 h-5 text-sky-400" />
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="h-11 w-11 rounded-2xl frosted-mint-card flex items-center justify-center shrink-0">
+            <KeyRound className="w-5 h-5 text-[#0b8d70]" />
           </div>
-          <div>
-            <h2 className="text-lg font-bold text-white">{botTitle} Pairing</h2>
-            <p className="text-xs text-slate-400">
+          <div className="min-w-0">
+            <h2 className="text-[17px] font-extrabold text-[#141d30] truncate">{botTitle}</h2>
+            <p className="text-xs text-[#526582]">
               {mode === 'tenant'
-                ? 'Branded multi-tenant bot pairing (auto load-balanced across 40 servers)'
-                : 'Public Free Mini Bot Pool • Connected session auto-counts toward referral'}
+                ? 'Link WhatsApp with 8-digit pairing code'
+                : 'Public Pool · Connected session counts +1 referral'}
             </p>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-          <Radio className="w-3 h-3 animate-pulse" /> Ready
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full frosted-mint-card text-[#0b8d70] shrink-0">
+          <span className="w-2 h-2 rounded-full bg-[#0ec89c] animate-pulse" />
+          Live
         </span>
       </div>
 
       {disabledReason ? (
-        <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 text-sm text-amber-200 flex items-start gap-2.5">
-          <ShieldAlert className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+        <div className="frosted-blush-card rounded-2xl p-4 text-xs sm:text-sm text-[#7a313a] flex items-start gap-2.5">
+          <ShieldAlert className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
           <div>{disabledReason}</div>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="flex flex-wrap gap-1.5">
+            {COUNTRY_CHIPS.map((c) => (
+              <button
+                key={c.code}
+                type="button"
+                onClick={() => applyPrefix(c.code)}
+                className="px-3 py-1.5 rounded-full glass-control text-[11.5px] font-bold text-[#18243d] hover:bg-white/80 active:scale-95 transition cursor-pointer"
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+            <label className="block text-xs font-bold text-[#3d506b] mb-1.5">
               WhatsApp Number (Country Code ke sath)
             </label>
             <input
               type="tel"
+              inputMode="numeric"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="923438673242"
-              className="w-full px-4 py-3 rounded-xl bg-slate-950/90 border border-slate-700/80 focus:border-sky-400 outline-none font-mono text-white text-sm"
+              className="frosted-input w-full h-12 px-4 rounded-2xl font-mono text-[15px] font-semibold placeholder:text-[#8ea0b8]"
             />
           </div>
+
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 disabled:opacity-50 transition flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20 cursor-pointer"
+            className="cta-liquid-btn w-full h-12 rounded-2xl font-extrabold text-sm text-white disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
           >
             {loading ? (
               <>
@@ -123,36 +161,47 @@ export function PairWidget({
                 <span>Generating Code...</span>
               </>
             ) : (
-              <span>🔗 Get 8-Digit Pairing Code</span>
+              <span>Get 8-Digit Pairing Code</span>
             )}
           </button>
         </form>
       )}
 
       {error && (
-        <div className="mt-4 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-300">
-          ❌ {error}
+        <div className="mt-4 frosted-blush-card rounded-2xl p-3.5 text-xs font-semibold text-[#9a2b37] space-y-2.5">
+          <div>{error}</div>
+          {canForceRetry && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => requestPair(true)}
+              className="w-full h-11 rounded-xl frosted-seg-active font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Purana Session Replace Kar Ke Dobara Pair Karein</span>
+            </button>
+          )}
         </div>
       )}
 
       {code && (
-        <div className="mt-5 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-5 text-center">
-          <p className="text-xs font-semibold text-emerald-300 uppercase tracking-wider">
-            Pairing Code Ready ({workerId})
+        <div className="mt-4 frosted-mint-card rounded-[24px] p-5 text-center space-y-3">
+          <p className="text-[11px] font-extrabold text-[#0b8d70] uppercase tracking-widest">
+            Your 8-Digit Pairing Code
           </p>
-          <div className="my-3 text-3xl sm:text-4xl font-black font-mono tracking-widest text-white">
+          <div className="text-3xl sm:text-4xl font-black font-mono tracking-[0.18em] text-[#141d30]">
             {code}
           </div>
           <button
             type="button"
             onClick={copyCode}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full frosted-seg-active font-bold text-xs cursor-pointer active:scale-95 transition"
           >
             {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-            <span>{copied ? 'Copied Clean Code!' : `Copy ${cleanCode}`}</span>
+            <span>{copied ? 'Code Copied!' : `Copy ${cleanCode}`}</span>
           </button>
-          <p className="mt-3 text-xs text-slate-300">
-            WhatsApp &gt; Linked Devices &gt; Link a Device &gt; Link with Phone Number mein yeh code daalein. Connect hote hi bot aur referral verify ho jayega!
+          <p className="text-[11.5px] text-[#455a76] leading-relaxed">
+            WhatsApp → Linked Devices → Link a Device → Link with Phone Number mein yeh code daalein.
           </p>
         </div>
       )}

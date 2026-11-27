@@ -72,7 +72,7 @@ export function ImageKitUploader({
 
   return (
     <div className="space-y-3">
-      <label className="block border-2 border-dashed border-sky-500/35 hover:border-sky-400/70 rounded-2xl p-5 text-center cursor-pointer bg-slate-900/50 transition">
+      <label className="block border-2 border-dashed border-[#0ec89c]/45 hover:border-[#0ec89c] rounded-[22px] p-5 text-center cursor-pointer bg-white/55 hover:bg-white/75 transition shadow-sm">
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp"
@@ -83,40 +83,42 @@ export function ImageKitUploader({
         <div className="flex flex-col items-center gap-2">
           {uploading ? (
             <>
-              <Loader2 className="w-8 h-8 text-sky-400 animate-spin" />
-              <p className="text-sm font-semibold text-sky-300">Uploading to ImageKit CDN...</p>
+              <Loader2 className="w-8 h-8 text-[#0b8d70] animate-spin" />
+              <p className="text-sm font-bold text-[#141d30]">Uploading photo...</p>
             </>
           ) : (
             <>
-              <ImagePlus className="w-8 h-8 text-sky-400" />
-              <p className="text-sm font-semibold text-slate-200">
-                Click karke Bot Menu Picture upload karein (Max 2.5 MB)
+              <div className="w-11 h-11 rounded-2xl frosted-mint-card flex items-center justify-center">
+                <ImagePlus className="w-5 h-5 text-[#0b8d70]" />
+              </div>
+              <p className="text-sm font-bold text-[#141d30]">
+                Tap karke Bot Menu Picture upload karein
               </p>
-              <p className="text-xs text-slate-400">JPG / PNG / WebP • Powered by ImageKit CDN</p>
+              <p className="text-xs text-[#5c708e]">JPG / PNG / WebP · Max 2.5 MB</p>
             </>
           )}
         </div>
       </label>
 
       {currentUrl && (
-        <div className="flex items-center gap-3 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+        <div className="frosted-mint-card flex items-center gap-3 p-3 rounded-2xl">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={currentUrl}
             alt="Menu Preview"
-            className="w-16 h-16 rounded-xl object-cover border border-emerald-400/40"
+            className="w-14 h-14 rounded-xl object-cover border border-white/90 shadow-sm shrink-0"
           />
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4" /> ImageKit CDN Active
+            <p className="text-xs font-extrabold text-[#0b8d70] flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 shrink-0" /> Photo Ready
             </p>
-            <p className="text-[11px] text-slate-400 truncate">{currentUrl}</p>
+            <p className="text-[11px] text-[#526582] truncate">{currentUrl}</p>
           </div>
         </div>
       )}
 
       {error && (
-        <p className="text-xs text-rose-400 flex items-center gap-1.5">
+        <p className="text-xs font-semibold text-rose-600 flex items-center gap-1.5 bg-rose-50/80 border border-rose-200 rounded-xl px-3 py-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </p>

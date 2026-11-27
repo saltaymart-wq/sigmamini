@@ -9,7 +9,7 @@ import {
   normalizeUsername,
   sanitizeMenuPicUrl
 } from '@/lib/security';
-import { notifyWorkersRefreshTenant } from '@/lib/clusterScheduler';
+import { getEffectiveCreatorQuota, notifyWorkersRefreshTenant, reconcileCreatorBotInstances } from '@/lib/clusterScheduler';
 
 export async function GET(
   req: NextRequest,
@@ -33,11 +33,9 @@ export async function GET(
       return NextResponse.json({ success: false, error: 'Bot page not found.' }, { status: 404 });
     }
 
-    const { count: activeCount } = await admin
-      .from('bot_instances')
-      .select('id', { count: 'exact', head: true })
-      .eq('creator_id', creator.id)
-      .in('status', ['pairing', 'connected']);
+    const liveBots = await reconcileCreatorBotInstances(creator.id);
+    const activeCount = liveBots.length;
+    const { isPro, maxPairs: effectiveMaxPairs } = getEffectiveCreatorQuota(creator);
 
     const wantsPrivate = req.nextUrl.searchParams.get('private') === '1';
     if (wantsPrivate) {
@@ -67,6 +65,8 @@ export async function GET(
         success: true,
         creator: {
           ...creator,
+          plan: isPro ? 'pro' : creator.plan,
+          max_pairs: effectiveMaxPairs,
           activePairs: activeCount || 0
         },
         bots: (bots || []).map((b) => ({
@@ -92,8 +92,8 @@ export async function GET(
         menu_pic_url: creator.menu_pic_url,
         channel_link: creator.channel_link,
         channel_name: creator.channel_name,
-        plan: creator.plan,
-        max_pairs: creator.max_pairs,
+        plan: isPro ? 'pro' : creator.plan,
+        max_pairs: effectiveMaxPairs,
         verified_referrals_count: creator.verified_referrals_count,
         activePairs: activeCount || 0
       }

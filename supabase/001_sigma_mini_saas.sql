@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS public.creators (
   channel_jid TEXT DEFAULT '',
   channel_name TEXT DEFAULT '',
   plan TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'pro')),
-  max_pairs INTEGER NOT NULL DEFAULT 0 CHECK (max_pairs >= 0 AND max_pairs <= 100),
+  max_pairs INTEGER NOT NULL DEFAULT 1 CHECK (max_pairs >= 0 AND max_pairs <= 100),
   verified_referrals_count INTEGER NOT NULL DEFAULT 0 CHECK (verified_referrals_count >= 0),
   referred_by TEXT DEFAULT NULL,
   is_suspended BOOLEAN NOT NULL DEFAULT FALSE,
@@ -97,7 +97,7 @@ INSERT INTO public.platform_controls (id)
 VALUES ('global')
 ON CONFLICT (id) DO NOTHING;
 
--- 6. ATOMIC PRO UNLOCK TRIGGER (0 Free -> 15 Connected Referrals -> PRO 8 Bots)
+-- 6. ATOMIC PRO UNLOCK TRIGGER (1 Free -> 15 Connected Referrals -> PRO 8 Bots)
 CREATE OR REPLACE FUNCTION public.fn_on_referral_verified()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -157,9 +157,16 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+DECLARE
+  v_role TEXT;
 BEGIN
-  -- If non-service role tries to alter quota, plan, username, or referral count, preserve existing values
-  IF current_setting('request.jwt.claim.role', true) IS DISTINCT FROM 'service_role' THEN
+  v_role := COALESCE(
+    NULLIF(current_setting('request.jwt.claim.role', true), ''),
+    NULLIF((NULLIF(current_setting('request.jwt.claims', true), '')::jsonb)->>'role', ''),
+    auth.role()
+  );
+  -- Allow Postgres SECURITY DEFINER triggers (pg_trigger_depth > 1) and service_role API updates
+  IF pg_trigger_depth() <= 1 AND v_role IS DISTINCT FROM 'service_role' THEN
     NEW.username := OLD.username;
     NEW.plan := OLD.plan;
     NEW.max_pairs := OLD.max_pairs;

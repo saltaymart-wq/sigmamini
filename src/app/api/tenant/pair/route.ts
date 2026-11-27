@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabaseClients';
 import { isValidPhone, normalizePhone, normalizeUsername } from '@/lib/security';
-import { selectBestWorkerNode } from '@/lib/clusterScheduler';
+import { getEffectiveCreatorQuota, reconcileCreatorBotInstances, selectBestWorkerNode } from '@/lib/clusterScheduler';
 
 export async function POST(req: NextRequest) {
   try {
@@ -28,8 +28,8 @@ export async function POST(req: NextRequest) {
 
     const admin = getSupabaseAdmin();
 
-    // Clean up stale pairing locks older than 3 minutes so failed pairs never waste creator slots
-    const staleCutoff = new Date(Date.now() - 3 * 60 * 1000).toISOString();
+    // Clean up stale pairing locks older than 75 seconds so failed pairs never waste creator slots
+    const staleCutoff = new Date(Date.now() - 75 * 1000).toISOString();
     await admin
       .from('bot_instances')
       .delete()
@@ -64,30 +64,29 @@ export async function POST(req: NextRequest) {
       }
       creatorRecord = c;
 
-      if (c.max_pairs <= 0 || c.plan !== 'pro') {
+      const { isPro, maxPairs: allowedPairs } = getEffectiveCreatorQuota(c);
+      if (allowedPairs <= 0) {
         const remaining = Math.max(0, 15 - (c.verified_referrals_count || 0));
         return NextResponse.json({
           success: false,
           code: 'PRO_REQUIRED',
-          error: `Ye creator abhi Free Plan (0/8 bots) par hai. PRO unlock karne ke liye ${remaining} aur connected referrals chahiye, ya visitor Public Free Pool se pair kar sakta hai.`
+          error: `Is creator ka account abhi suspended/disabled hai. PRO unlock karne ke liye ${remaining} aur connected referrals chahiye.`
         }, { status: 403 });
       }
 
-      // Check existing bots under this creator
-      const { data: existingBots } = await admin
-        .from('bot_instances')
-        .select('phone_number, status')
-        .eq('creator_id', c.id)
-        .in('status', ['pairing', 'connected']);
-
-      const activeList = existingBots || [];
+      // Reconcile against live worker sockets so disconnected WhatsApp sessions release slot immediately
+      const activeList = await reconcileCreatorBotInstances(c.id);
       const alreadyOwnedSamePhone = activeList.some((b) => b.phone_number === phone);
 
-      if (!alreadyOwnedSamePhone && activeList.length >= c.max_pairs) {
+      if (!alreadyOwnedSamePhone && activeList.length >= allowedPairs) {
+        const remaining = Math.max(0, 15 - (c.verified_referrals_count || 0));
+        const upgradeNote = !isPro
+          ? ` Free plan par 1 custom bot milta hai — purana disconnect karne ke liye /admin${c.username} kholein ya 8 PRO bots ke liye ${remaining} aur referrals earn karein!`
+          : ' Naya number lagane ke liye admin panel se purana bot disconnect karein.';
         return NextResponse.json({
           success: false,
           code: 'QUOTA_EXCEEDED',
-          error: `Is creator ke ${c.max_pairs}/${c.max_pairs} PRO bot slots full hain. Naya number lagane ke liye admin panel se purana bot disconnect karein.`
+          error: `Is creator ke ${allowedPairs}/${allowedPairs} bot slots abhi live connected hain.${upgradeNote}`
         }, { status: 403 });
       }
     }
@@ -105,6 +104,27 @@ export async function POST(req: NextRequest) {
         success: false,
         error: 'Abhi sabhi Mini Bot worker servers full ya offline hain, thori dair baad try karein.'
       }, { status: 503 });
+    }
+
+    // Backfill channel_jid automatically if creator added channel_link before CLUSTER_SECRET resolved it
+    if (creatorRecord && creatorRecord.channel_link && !creatorRecord.channel_jid) {
+      try {
+        const chRes = await fetch(
+          `${worker.base_url.replace(/\/+$/, '')}/api/resolve-channel?url=${encodeURIComponent(creatorRecord.channel_link)}`,
+          { signal: AbortSignal.timeout(8000), cache: 'no-store' }
+        );
+        const chData = await chRes.json().catch(() => null);
+        if (chRes.ok && chData?.jid) {
+          creatorRecord.channel_jid = String(chData.jid);
+          if (chData.name) creatorRecord.channel_name = String(chData.name);
+          await admin
+            .from('creators')
+            .update({ channel_jid: creatorRecord.channel_jid, channel_name: creatorRecord.channel_name })
+            .eq('id', creatorRecord.id);
+        }
+      } catch {
+        // Non-blocking fallback
+      }
     }
 
     const pairRes = await fetch(`${worker.base_url.replace(/\/+$/, '')}/internal/pair-tenant`, {
@@ -138,8 +158,10 @@ export async function POST(req: NextRequest) {
 
     const pairData = await pairRes.json().catch(() => ({}));
     if (!pairRes.ok || !pairData?.pairingCode) {
+      const isConflict = pairRes.status === 409;
       return NextResponse.json({
         success: false,
+        alreadyConnected: isConflict,
         error: pairData?.error || 'Worker server pairing code generate nahi kar saka.'
       }, { status: pairRes.status >= 400 ? pairRes.status : 502 });
     }

@@ -1,15 +1,18 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
+const DEFAULT_SUPABASE_URL = 'https://yitbcymbhnyviyvdhkmo.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_nSGI0QWO9U5k1yUOLjFH4g_4LjARuDX';
+
 let cachedAdmin: SupabaseClient | null = null;
 let cachedBrowser: SupabaseClient | null = null;
 
 export function getSupabaseUrl(): string {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '';
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL;
   return url.trim();
 }
 
 export function getSupabaseAnonKey(): string {
-  return (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
+  return (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
 }
 
 export function getSupabaseAdmin(): SupabaseClient {
