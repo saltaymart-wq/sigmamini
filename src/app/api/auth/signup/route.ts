@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
       username,
       publicUrl: `/${username}`,
       adminUrl: `/admin${username}`,
-      referralLink: `/${username}?refq=${username}`
+      referralLink: `https://mrsaqib.me/bot?ref=${username}`
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Signup error';

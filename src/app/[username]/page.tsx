@@ -137,10 +137,23 @@ export default async function CreatorPairPage({
             />
           ) : (
             <div className="space-y-3.5">
-              <div className="frosted-blush-card rounded-2xl px-4 py-3 text-xs font-semibold text-[#6e3a42]">
-                {isPro
-                  ? `${creator.bot_name} ke tamam ${maxPairs}/${maxPairs} PRO slots abhi connected hain.`
-                  : `@${creator.username} ka 1/1 Free slot abhi active hai — 8 PRO bots unlock karne ke liye ${Math.max(0, 15 - creator.verified_referrals_count)} aur friends neeche Public Pool se connect karein.`}
+              <div className="frosted-blush-card rounded-2xl px-4 py-3 text-xs font-semibold text-[#6e3a42] space-y-2.5">
+                <p>
+                  {isPro
+                    ? `${creator.bot_name} ke tamam ${maxPairs}/${maxPairs} PRO slots abhi connected hain.`
+                    : `@${creator.username} ka 1/1 Free slot abhi active hai — 8 PRO bots unlock karne ke liye ${Math.max(0, 15 - creator.verified_referrals_count)} aur friends mrsaqib.me/bot par connect karein (ya neeche Default SIGMA MD se pair karein).`}
+                </p>
+                {!isPro && (
+                  <a
+                    href={`https://mrsaqib.me/bot?ref=${creator.username}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full cta-liquid-btn text-white text-xs font-extrabold"
+                  >
+                    <span>Refer via mrsaqib.me/bot</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
               </div>
               {!isPro && (
                 <PairWidget

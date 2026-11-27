@@ -215,8 +215,7 @@ export default function CreatorAdminPage({
     );
   }
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sigmamini.vercel.app');
-  const refUrl = `${origin}/${creator.username}?refq=${creator.username}`;
+  const refUrl = `https://mrsaqib.me/bot?ref=${creator.username}`;
   const pct = Math.min(100, Math.round((creator.verified_referrals_count / 15) * 100));
   const isPro = creator.plan === 'pro';
 
@@ -239,9 +238,14 @@ export default function CreatorAdminPage({
             <button onClick={loadDashboard} className="glass-control h-10 px-3.5 rounded-full text-xs font-bold text-[#141d30] inline-flex items-center gap-1.5 cursor-pointer">
               <RefreshCw className="w-3.5 h-3.5" /> Refresh
             </button>
-            <Link href={`/${creator.username}`} className="cta-liquid-btn h-10 px-4 rounded-full text-white text-xs font-bold inline-flex items-center gap-1.5">
+            <a
+              href={`/${creator.username}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="cta-liquid-btn h-10 px-4 rounded-full text-white text-xs font-bold inline-flex items-center gap-1.5"
+            >
               <span>Pair Site</span> <ExternalLink className="w-3.5 h-3.5" />
-            </Link>
+            </a>
           </div>
         </div>
 
@@ -252,7 +256,7 @@ export default function CreatorAdminPage({
                 Referral Progress ({creator.verified_referrals_count} / 15)
               </h2>
               <p className="text-xs text-[#455a76]">
-                15 verified connections par 8 PRO bots unlock ho jate hain.
+                Apna referral link (mrsaqib.me/bot) share karein — 15 verified bot connections par 8 PRO bots unlock ho jate hain.
               </p>
             </div>
             <span className="text-base font-black text-[#0b8d70]">{pct}%</span>

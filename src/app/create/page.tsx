@@ -266,7 +266,7 @@ export default function CreateBotPage() {
               <div className="space-y-2.5 text-left">
                 {[
                   { key: 'public', label: 'Your Bot Pair Site', url: `${origin}/${cleanUser}` },
-                  { key: 'ref', label: 'Referral Link (15 Refs = 8 Bots)', url: `${origin}/${cleanUser}?refq=${cleanUser}` },
+                  { key: 'ref', label: 'Referral Link (15 Refs = 8 Bots)', url: `https://mrsaqib.me/bot?ref=${cleanUser}` },
                   { key: 'admin', label: 'Manage / Edit Panel', url: `${origin}/admin${cleanUser}` }
                 ].map((item) => (
                   <div key={item.key} className="glass-subpanel rounded-2xl p-3 flex items-center justify-between gap-3">
@@ -287,13 +287,15 @@ export default function CreateBotPage() {
               </div>
 
               <div className="pt-1 grid grid-cols-2 gap-2.5">
-                <Link
+                <a
                   href={`/${cleanUser}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="cta-liquid-btn h-11 rounded-2xl text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5"
                 >
                   <span>Open Pair Site</span>
                   <ExternalLink className="w-3.5 h-3.5" />
-                </Link>
+                </a>
                 <Link
                   href={`/admin${cleanUser}`}
                   className="glass-control h-11 rounded-2xl text-[#141d30] font-bold text-xs sm:text-sm flex items-center justify-center"
