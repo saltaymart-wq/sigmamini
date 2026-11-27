@@ -181,7 +181,7 @@ export default function CreateBotPage() {
     }).catch(() => {});
   }
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://minibot.site';
+  const origin = typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sigmamini.vercel.app');
   const cleanUser = username.toLowerCase().replace(/[^a-z0-9_-]/g, '');
 
   return (

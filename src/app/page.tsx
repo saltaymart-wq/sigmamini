@@ -5,6 +5,7 @@ import { listAllWorkerNodes } from '@/lib/clusterScheduler';
 import { Bot, Sparkles, Users, Layers, Shield, ArrowRight } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
+const PORTAL_HOST = (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sigmamini.vercel.app').replace(/^https?:\/\//i, '').replace(/\/+$/, '');
 
 export default async function HomePage({
   searchParams
@@ -40,8 +41,8 @@ export default async function HomePage({
 
         <p className="text-slate-300 text-sm sm:text-base leading-relaxed mb-7">
           Apna Bot Name, Owner Number, ImageKit Menu Picture, aur Channel Link set karein — turant apni hosted pairing site (
-          <code className="text-sky-300 font-mono">minibot.site/username</code>) aur admin panel (
-          <code className="text-sky-300 font-mono">minibot.site/adminusername</code>) paayein!
+          <code className="text-sky-300 font-mono">{PORTAL_HOST}/username</code>) aur admin panel (
+          <code className="text-sky-300 font-mono">{PORTAL_HOST}/adminusername</code>) paayein!
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-3">

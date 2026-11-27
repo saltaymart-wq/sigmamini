@@ -213,7 +213,7 @@ export default function CreatorAdminPage({
     );
   }
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://minibot.site';
+  const origin = typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sigmamini.vercel.app');
   const refUrl = `${origin}/${creator.username}?refq=${creator.username}`;
   const pct = Math.min(100, Math.round((creator.verified_referrals_count / 15) * 100));
   const isPro = creator.plan === 'pro' && creator.max_pairs > 0;

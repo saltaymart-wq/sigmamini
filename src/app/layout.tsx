@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 
-const SITE_URL = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://minibot.site';
+const SITE_URL = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sigmamini.vercel.app';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
