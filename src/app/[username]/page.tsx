@@ -8,7 +8,8 @@ import { normalizeUsername, RESERVED_SLUGS } from '@/lib/security';
 import { ExternalLink, Crown, Sparkles, UserCheck } from 'lucide-react';
 import { FaFacebook, FaTiktok, FaInstagram, FaYoutube, FaGlobe, FaWhatsapp } from 'react-icons/fa6';
 
-export const dynamic = 'force-dynamic';
+// Edge CDN Caching: Revalidate static cache every 60s to prevent Vercel Fluid compute drain
+export const revalidate = 60;
 
 function resolveSocialBadge(link: string, rawPlatform?: string, customLabel?: string) {
   const p = String(rawPlatform || '').trim().toLowerCase();

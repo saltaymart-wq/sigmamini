@@ -1,0 +1,20 @@
+{
+  "framework": "nextjs",
+  "cleanUrls": true,
+  "functions": {
+    "src/app/api/**/*": {
+      "maxDuration": 15
+    }
+  },
+  "headers": [
+    {
+      "source": "/(.*)\\.(ico|png|jpg|jpeg|svg|webp|woff2|woff|ttf|css|js)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ]
+}

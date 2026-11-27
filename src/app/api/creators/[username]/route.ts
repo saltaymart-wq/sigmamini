@@ -101,26 +101,33 @@ export async function GET(
       });
     }
 
-    // Strict public projection (no private email or full phone list exposed publicly!)
-    return NextResponse.json({
-      success: true,
-      creator: {
-        username: creator.username,
-        bot_name: creator.bot_name,
-        owner_name: creator.owner_name,
-        menu_pic_url: creator.menu_pic_url,
-        channel_link: creator.channel_link,
-        channel_name: creator.channel_name,
-        social_platform: creator.social_platform || 'website',
-        social_link: creator.social_link || '',
-        social_label: creator.social_label || '',
-        wallpaper_url: creator.wallpaper_url || '',
-        plan: isPro ? 'pro' : creator.plan,
-        max_pairs: effectiveMaxPairs,
-        verified_referrals_count: creator.verified_referrals_count,
-        activePairs: activeCount || 0
+    // Strict public projection (cached at Vercel Edge CDN for 60s to prevent Fluid Compute CPU consumption)
+    return NextResponse.json(
+      {
+        success: true,
+        creator: {
+          username: creator.username,
+          bot_name: creator.bot_name,
+          owner_name: creator.owner_name,
+          menu_pic_url: creator.menu_pic_url,
+          channel_link: creator.channel_link,
+          channel_name: creator.channel_name,
+          social_platform: creator.social_platform || 'website',
+          social_link: creator.social_link || '',
+          social_label: creator.social_label || '',
+          wallpaper_url: creator.wallpaper_url || '',
+          plan: isPro ? 'pro' : creator.plan,
+          max_pairs: effectiveMaxPairs,
+          verified_referrals_count: creator.verified_referrals_count,
+          activePairs: activeCount || 0
+        }
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120'
+        }
       }
-    });
+    );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to fetch creator';
     return NextResponse.json({ success: false, error: message }, { status: 500 });
