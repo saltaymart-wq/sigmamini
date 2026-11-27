@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 
 export const RESERVED_SLUGS = new Set([
-  'admin', 'api', 'create', 'login', 'signup', 'register', 'dashboard',
+  'admin', 'mradmin', 'api', 'create', 'login', 'signup', 'register', 'dashboard',
   'pair', 'pool', 'health', 'ping', 'static', 'assets', '_next', 'public',
   'robots', 'sitemap', 'favicon', 'icon', 'about', 'faq', 'whatsapp-bot',
   'og-image', 'og-imagepng'

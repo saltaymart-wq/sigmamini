@@ -4,7 +4,7 @@ import { PortalShell } from '@/components/PortalShell';
 import { PairWidget } from '@/components/PairWidget';
 import { getSupabaseAdmin } from '@/lib/supabaseClients';
 import { getEffectiveCreatorQuota, reconcileCreatorBotInstances } from '@/lib/clusterScheduler';
-import { normalizeUsername } from '@/lib/security';
+import { normalizeUsername, RESERVED_SLUGS } from '@/lib/security';
 import { ExternalLink, Crown, Sparkles, UserCheck } from 'lucide-react';
 import { FaFacebook, FaTiktok, FaInstagram, FaYoutube, FaGlobe, FaWhatsapp } from 'react-icons/fa6';
 
@@ -62,7 +62,7 @@ function resolveSocialBadge(link: string, rawPlatform?: string, customLabel?: st
 async function loadPublicCreator(rawSlug: string) {
   if (!rawSlug || rawSlug.includes('.')) return null;
   const username = normalizeUsername(rawSlug);
-  if (!username) return null;
+  if (!username || RESERVED_SLUGS.has(username)) return null;
   const admin = getSupabaseAdmin();
 
   let { data: creator, error: creatorErr } = await admin
