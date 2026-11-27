@@ -8,6 +8,7 @@ import {
   extractChannelCodeOrJid,
   sanitizeMenuPicUrl
 } from '@/lib/security';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 export async function POST(req: NextRequest) {
   try {
@@ -27,6 +28,15 @@ export async function POST(req: NextRequest) {
       || req.headers.get('x-real-ip')
       || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
       || '127.0.0.1';
+
+    // Anti-Spam / Rate Limiting: max 6 signup requests per 10 minutes per IP
+    const rl = checkRateLimit(`signup_${clientIp}`, 6, 600);
+    if (!rl.allowed) {
+      return NextResponse.json({
+        success: false,
+        error: `Too many signup attempts. Please wait ${rl.resetInSec}s before trying again.`
+      }, { status: 429 });
+    }
 
     if (!email || !email.includes('@')) {
       return NextResponse.json({ success: false, error: 'Valid email address required.' }, { status: 400 });

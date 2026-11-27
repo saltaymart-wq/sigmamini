@@ -1,28 +1,46 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedCreatorFromRequest, getSupabaseAdmin } from '@/lib/supabaseClients';
 import { isMasterAdminEmail, verifyMasterAdminSecret } from '@/lib/security';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 async function authorizeMasterAdmin(req: NextRequest) {
-  const headerKey = req.headers.get('x-master-key') || req.nextUrl.searchParams.get('key');
+  const clientIp = req.headers.get('cf-connecting-ip')
+    || req.headers.get('x-real-ip')
+    || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+    || '127.0.0.1';
+
+  // Strict brute-force protection: max 12 attempts per minute per IP
+  const rl = checkRateLimit(`mradmin_auth_${clientIp}`, 12, 60);
+  if (!rl.allowed) {
+    return { authorized: false, rateLimited: true, resetInSec: rl.resetInSec };
+  }
+
+  const headerKey = req.headers.get('x-master-key');
   if (headerKey && verifyMasterAdminSecret(headerKey)) {
-    return true;
+    return { authorized: true, rateLimited: false };
   }
 
   const authHeader = req.headers.get('authorization');
   if (authHeader) {
     const authUser = await getAuthenticatedCreatorFromRequest(authHeader);
     if (authUser && isMasterAdminEmail(authUser.email)) {
-      return true;
+      return { authorized: true, rateLimited: false };
     }
   }
 
-  return false;
+  return { authorized: false, rateLimited: false };
 }
 
 export async function GET(req: NextRequest) {
   try {
-    const isAuthed = await authorizeMasterAdmin(req);
-    if (!isAuthed) {
+    const authRes = await authorizeMasterAdmin(req);
+    if (authRes.rateLimited) {
+      return NextResponse.json(
+        { success: false, error: `Too many attempts. Locked for ${authRes.resetInSec}s.` },
+        { status: 429 }
+      );
+    }
+    if (!authRes.authorized) {
       return NextResponse.json({ success: false, error: 'Master Admin authentication required.' }, { status: 401 });
     }
 
@@ -133,8 +151,14 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const isAuthed = await authorizeMasterAdmin(req);
-    if (!isAuthed) {
+    const authRes = await authorizeMasterAdmin(req);
+    if (authRes.rateLimited) {
+      return NextResponse.json(
+        { success: false, error: `Too many attempts. Locked for ${authRes.resetInSec}s.` },
+        { status: 429 }
+      );
+    }
+    if (!authRes.authorized) {
       return NextResponse.json({ success: false, error: 'Master Admin authentication required.' }, { status: 401 });
     }
 

@@ -121,8 +121,7 @@ export function verifyMasterAdminSecret(candidate: unknown): boolean {
   const validSecrets = [
     process.env.MASTER_ADMIN_KEY,
     process.env.CLUSTER_SECRET,
-    'saqibmaster242',
-    'mradmin123'
+    'saqibmaster242'
   ].filter(Boolean) as string[];
 
   for (const s of validSecrets) {
