@@ -244,6 +244,7 @@ export async function reconcileCreatorBotInstances(creatorId: string): Promise<R
         });
         if (!res.ok) return;
         const json = await res.json().catch(() => null);
+        if (json?.booting) return;
         const statuses = json?.statuses as Record<string, { alive?: boolean }> | undefined;
         if (!statuses || typeof statuses !== 'object') return;
 
