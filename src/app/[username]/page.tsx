@@ -67,7 +67,7 @@ export default async function CreatorPairPage({
   const isPro = creator.plan === 'pro';
   const maxPairs = creator.max_pairs > 0 ? creator.max_pairs : 1;
   const slotsLeft = Math.max(0, maxPairs - creator.activePairs);
-  const incomingRef = String(sp?.refq || sp?.ref || creator.username).trim().toLowerCase();
+  const incomingRef = String(sp?.refq || sp?.ref || '').trim().toLowerCase();
 
   return (
     <PortalShell brandName={creator.bot_name}>

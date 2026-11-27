@@ -31,9 +31,15 @@ export default function CreateBotPage() {
   const [copiedKey, setCopiedKey] = useState('');
 
   useEffect(() => {
-    if (typeof document !== 'undefined') {
+    if (typeof window !== 'undefined') {
+      const q = new URLSearchParams(window.location.search);
+      const fromUrl = (q.get('refq') || q.get('ref') || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
       const m = document.cookie.match(/(?:^|;\s*)sigma_ref=([^;]+)/);
-      if (m?.[1]) setRefCode(decodeURIComponent(m[1]));
+      const fromCookie = m?.[1] ? decodeURIComponent(m[1]).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') : '';
+      const resolved = fromUrl || fromCookie;
+      if (resolved.length >= 3 && resolved.length <= 24) {
+        setRefCode(resolved);
+      }
     }
   }, []);
 
@@ -378,6 +384,11 @@ export default function CreateBotPage() {
 
               {step === 1 && authMode === 'signup' && (
                 <form onSubmit={handleStep1} className="space-y-3.5">
+                  {refCode && (
+                    <div className="frosted-mint-card rounded-2xl px-3.5 py-2 text-xs font-bold text-[#0b8d70]">
+                      🎁 Referred by @{refCode} — Bot connect karne par referral count ho jayega
+                    </div>
+                  )}
                   <div>
                     <label className="block text-xs font-bold text-[#3d506b] mb-1.5">Username</label>
                     <div className="relative flex items-center">

@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
     const force = Boolean(body.force);
     const cookieRef = normalizeUsername(req.cookies.get('sigma_ref')?.value || '');
     const explicitRef = normalizeUsername(body.refCode || '');
-    const refCode = explicitRef || cookieRef || (mode === 'pool' && username ? username : '');
+    let refCode = explicitRef || cookieRef || (mode === 'pool' && username ? username : '');
 
     if (!isValidPhone(phone)) {
       return NextResponse.json({
@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
       plan: string;
       max_pairs: number;
       verified_referrals_count: number;
+      referred_by?: string | null;
       is_suspended: boolean;
     } | null = null;
 
@@ -63,6 +64,14 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: 'Creator bot site not found.' }, { status: 404 });
       }
       creatorRecord = c;
+
+      // If this creator signed up via another creator's referral link, credit their referrer when they connect their bot
+      if ((!refCode || refCode === c.username) && c.referred_by) {
+        const parentRef = normalizeUsername(c.referred_by);
+        if (parentRef && parentRef !== c.username) {
+          refCode = parentRef;
+        }
+      }
 
       const { isPro, maxPairs: allowedPairs } = getEffectiveCreatorQuota(c);
       if (allowedPairs <= 0) {
