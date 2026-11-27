@@ -57,10 +57,14 @@ export function PortalShell({
       <footer className="relative z-10 w-full max-w-[540px] lg:max-w-5xl mx-auto px-4 pt-2 pb-6">
         <div className="text-center text-[11.5px] font-medium text-[#5c708e] flex flex-wrap items-center justify-center gap-2">
           <span>{brandName} · Powered by MR SAQIB</span>
-          <span aria-hidden="true">·</span>
-          <Link href="/create" className="text-[#0b8d70] font-semibold hover:underline">
-            Create Your Own Bot
-          </Link>
+          {showCreateCta && (
+            <>
+              <span aria-hidden="true">·</span>
+              <Link href="/create" className="text-[#0b8d70] font-semibold hover:underline">
+                Create Your Own Bot
+              </Link>
+            </>
+          )}
         </div>
       </footer>
     </div>

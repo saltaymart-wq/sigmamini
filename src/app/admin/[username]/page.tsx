@@ -6,6 +6,18 @@ import { PortalShell } from '@/components/PortalShell';
 import { ImageKitUploader } from '@/components/ImageKitUploader';
 import { getSupabaseBrowser } from '@/lib/supabaseClients';
 import { Copy, Check, Crown, Sparkles, Trash2, Loader2, Save, RefreshCw, ExternalLink, Lock } from 'lucide-react';
+import { FaFacebook, FaTiktok, FaInstagram, FaYoutube, FaGlobe, FaWhatsapp } from 'react-icons/fa6';
+
+function detectPlatformFromUrl(rawUrl: string, nameHint = '') {
+  const url = String(rawUrl || '').toLowerCase();
+  const hint = String(nameHint || '').toLowerCase();
+  if (hint === 'facebook' || url.includes('facebook.com') || url.includes('fb.com') || url.includes('fb.watch')) return 'facebook';
+  if (hint === 'tiktok' || url.includes('tiktok.com')) return 'tiktok';
+  if (hint === 'instagram' || url.includes('instagram.com') || url.includes('instagr.am')) return 'instagram';
+  if (hint === 'youtube' || url.includes('youtube.com') || url.includes('youtu.be')) return 'youtube';
+  if (hint === 'whatsapp' || url.includes('whatsapp.com/channel') || /@newsletter/i.test(url)) return 'whatsapp';
+  return 'website';
+}
 
 interface CreatorData {
   id: string;
@@ -17,6 +29,7 @@ interface CreatorData {
   menu_pic_url: string;
   channel_link: string;
   channel_jid: string;
+  channel_name?: string;
   plan: string;
   max_pairs: number;
   verified_referrals_count: number;
@@ -58,6 +71,8 @@ export default function CreatorAdminPage({
   const [ownerNumber, setOwnerNumber] = useState('');
   const [menuPicUrl, setMenuPicUrl] = useState('');
   const [channelLink, setChannelLink] = useState('');
+  const [platform, setPlatform] = useState('website');
+  const [customLabel, setCustomLabel] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
   const [copiedRef, setCopiedRef] = useState(false);
@@ -96,6 +111,14 @@ export default function CreatorAdminPage({
       setOwnerNumber(c.owner_number || '');
       setMenuPicUrl(c.menu_pic_url || '');
       setChannelLink(c.channel_link || '');
+      const rawPlatform = String(c.channel_name || '').toLowerCase().trim();
+      const detected = detectPlatformFromUrl(c.channel_link || '', rawPlatform);
+      setPlatform(detected);
+      if (c.channel_name && !['website', 'facebook', 'tiktok', 'instagram', 'youtube', 'whatsapp'].includes(rawPlatform)) {
+        setCustomLabel(c.channel_name);
+      } else {
+        setCustomLabel('');
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Load failed.');
     } finally {
@@ -141,6 +164,7 @@ export default function CreatorAdminPage({
           ownerNumber,
           menuPicUrl,
           channelLink,
+          channelName: customLabel.trim() || platform,
           ...(resolvedJid ? { channelJid: resolvedJid } : {})
         })
       });
@@ -299,9 +323,75 @@ export default function CreatorAdminPage({
               <label className="block text-xs font-bold text-[#3d506b] mb-1">Owner WhatsApp Number</label>
               <input value={ownerNumber} onChange={(e) => setOwnerNumber(e.target.value)} className="frosted-input w-full h-11 px-3.5 rounded-2xl font-mono text-sm font-semibold" />
             </div>
-            <div>
-              <label className="block text-xs font-bold text-[#3d506b] mb-1">Channel Link</label>
-              <input value={channelLink} onChange={(e) => setChannelLink(e.target.value)} className="frosted-input w-full h-11 px-3.5 rounded-2xl font-mono text-xs sm:text-sm font-semibold" />
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-bold text-[#3d506b]">
+                  Social Media / Website Button
+                </label>
+                <span className="text-[11px] font-semibold text-[#0b8d70]">
+                  Active: {platform.toUpperCase()}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 p-1 rounded-2xl glass-subpanel">
+                {[
+                  { id: 'facebook', label: 'Facebook', icon: FaFacebook, color: 'text-[#1877f2]' },
+                  { id: 'tiktok', label: 'TikTok', icon: FaTiktok, color: 'text-black dark:text-white' },
+                  { id: 'instagram', label: 'Instagram', icon: FaInstagram, color: 'text-[#e1306c]' },
+                  { id: 'youtube', label: 'YouTube', icon: FaYoutube, color: 'text-[#ff0000]' },
+                  { id: 'website', label: 'Website', icon: FaGlobe, color: 'text-[#226bff]' },
+                  { id: 'whatsapp', label: 'Channel', icon: FaWhatsapp, color: 'text-[#25d366]' },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const active = platform === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setPlatform(item.id)}
+                      className={`h-9 px-1.5 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer ${
+                        active
+                          ? 'frosted-seg-active shadow-sm border border-white'
+                          : 'hover:bg-white/40 text-[#5c708e]'
+                      }`}
+                      title={item.label}
+                    >
+                      <Icon className={`w-3.5 h-3.5 ${item.color} shrink-0`} />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div>
+                <input
+                  value={channelLink}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setChannelLink(val);
+                    const auto = detectPlatformFromUrl(val);
+                    if (val.trim()) setPlatform(auto);
+                  }}
+                  placeholder={
+                    platform === 'facebook' ? 'https://facebook.com/yourpage' :
+                    platform === 'tiktok' ? 'https://tiktok.com/@yourusername' :
+                    platform === 'instagram' ? 'https://instagram.com/yourusername' :
+                    platform === 'youtube' ? 'https://youtube.com/@yourchannel' :
+                    platform === 'whatsapp' ? 'https://whatsapp.com/channel/0029Va...' :
+                    'https://yourwebsite.com'
+                  }
+                  className="frosted-input w-full h-11 px-3.5 rounded-2xl font-mono text-xs sm:text-sm font-semibold"
+                />
+              </div>
+
+              <div>
+                <input
+                  value={customLabel}
+                  onChange={(e) => setCustomLabel(e.target.value)}
+                  placeholder="Custom Button Title (Optional e.g. Follow Me / Visit Store)"
+                  className="frosted-input w-full h-9 px-3.5 rounded-xl text-xs font-semibold text-[#3d506b]"
+                />
+              </div>
             </div>
             <div>
               <label className="block text-xs font-bold text-[#3d506b] mb-1">Menu Picture</label>

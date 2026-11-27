@@ -87,6 +87,13 @@ export function extractChannelCodeOrJid(input: unknown): { jid: string | null; c
     };
   }
 
+  if (/^https?:\/\//i.test(raw)) {
+    return { jid: null, code: null, canonicalUrl: raw };
+  }
+  if (/^(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?:\/.*)?$/i.test(raw)) {
+    return { jid: null, code: null, canonicalUrl: `https://${raw}` };
+  }
+
   return { jid: null, code: null, canonicalUrl: '' };
 }
 
