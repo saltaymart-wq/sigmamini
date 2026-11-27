@@ -31,14 +31,19 @@ export async function POST(req: NextRequest) {
     }
 
     const workers = await listAllWorkerNodes();
-    const targets = [
-      ...workers.slice(0, 3).map((w) => w.base_url),
-      ...getConfiguredMainNodes().slice(0, 3)
-    ];
+    const targets = Array.from(new Set([
+      ...getConfiguredMainNodes(),
+      ...workers.slice(0, 4).map((w) => w.base_url)
+    ]));
 
-    for (const baseUrl of targets) {
-      try {
-        const r = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/cluster-action`, {
+    // Race all Main Bot & Worker servers in parallel; first live session returning @newsletter JID wins
+    const resolved = await new Promise<{ jid: string; name?: string } | null>((resolve) => {
+      let pending = targets.length;
+      let done = false;
+      if (!pending) return resolve(null);
+
+      for (const baseUrl of targets) {
+        fetch(`${baseUrl.replace(/\/+$/, '')}/api/cluster-action`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -49,23 +54,33 @@ export async function POST(req: NextRequest) {
             secret,
             payload: { code: parsed.code }
           }),
-          signal: AbortSignal.timeout(4500)
-        });
-        if (!r.ok) continue;
-        const d = await r.json();
-        const jid = d?.jid || d?.data?.jid;
-        if (jid && /^\d+@newsletter$/.test(jid)) {
-          return NextResponse.json({
-            success: true,
-            jid,
-            code: parsed.code,
-            link: parsed.canonicalUrl,
-            name: d?.name || d?.data?.name || 'WhatsApp Channel'
+          signal: AbortSignal.timeout(5500)
+        })
+          .then(async (r) => {
+            if (!r.ok) return;
+            const d = await r.json();
+            const jid = d?.jid || d?.data?.jid;
+            if (!done && jid && /^\d+@newsletter$/.test(jid)) {
+              done = true;
+              resolve({ jid, name: d?.name || d?.data?.name || 'WhatsApp Channel' });
+            }
+          })
+          .catch(() => {})
+          .finally(() => {
+            pending--;
+            if (pending === 0 && !done) resolve(null);
           });
-        }
-      } catch {
-        // continue trying healthy nodes
       }
+    });
+
+    if (resolved?.jid) {
+      return NextResponse.json({
+        success: true,
+        jid: resolved.jid,
+        code: parsed.code,
+        link: parsed.canonicalUrl,
+        name: resolved.name || 'WhatsApp Channel'
+      });
     }
 
     return NextResponse.json({

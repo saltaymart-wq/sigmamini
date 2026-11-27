@@ -24,7 +24,7 @@ export function getConfiguredEnvWorkerUrls(): string[] {
 
 export function getConfiguredMainNodes(): string[] {
   const raw = process.env.MAIN_BOT_NODES ||
-    'https://saqib-bot-v1-d3ecc6f0292e.herokuapp.com,https://saqib-bot-s2-1cceb03e9698.herokuapp.com,https://saqibot17-a471970ef223.herokuapp.com';
+    'https://saqib-bot-v1-d3ecc6f0292e.herokuapp.com,https://saqib-bot-s2-1cceb03e9698.herokuapp.com,https://saqibbot3-bb2b46aa1cb4.herokuapp.com,https://saqibot4-1469f73b3d77.herokuapp.com,https://saqibbot5-5ffa090fe31f.herokuapp.com,https://saqibot6-061b6d17645d.herokuapp.com,https://saqibot17-a471970ef223.herokuapp.com,https://saqibot20-317bb68e4db0.herokuapp.com,https://saqibot25-46c4cf949a77.herokuapp.com,https://saqibot30-e89854c3fef2.herokuapp.com,https://saqibot35-b5a65594dc78.herokuapp.com,https://saqibot40-d19a79bf6170.herokuapp.com';
   return raw
     .split(/[\s,]+/)
     .map((u) => u.trim().replace(/\/+$/, ''))
