@@ -103,6 +103,17 @@ export default function CreateBotPage() {
     }
     setLoading(true);
     try {
+      let devId = '';
+      try {
+        devId = localStorage.getItem('sigma_device_id') || '';
+        if (!devId) {
+          devId = 'dev_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+          localStorage.setItem('sigma_device_id', devId);
+        }
+      } catch {
+        // ignore
+      }
+
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -113,7 +124,8 @@ export default function CreateBotPage() {
           botName: botName || `${cleanUser.toUpperCase()} BOT`,
           ownerName: ownerName || cleanUser,
           ownerNumber: ownerNumber.trim() || '923000000000',
-          referralCode: refCode
+          referralCode: refCode,
+          deviceId: devId
         })
       });
       const json = await res.json();

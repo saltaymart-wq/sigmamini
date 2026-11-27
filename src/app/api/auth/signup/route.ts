@@ -21,6 +21,12 @@ export async function POST(req: NextRequest) {
     const menuPicUrl = sanitizeMenuPicUrl(body.menuPicUrl);
     const { jid: chJid, canonicalUrl: chLink } = extractChannelCodeOrJid(body.channelLink);
     const rawRef = normalizeUsername(body.referralCode || req.cookies.get('sigma_ref')?.value || '');
+    const deviceId = String(body.deviceId || '').trim().slice(0, 120);
+
+    const clientIp = req.headers.get('cf-connecting-ip')
+      || req.headers.get('x-real-ip')
+      || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+      || '127.0.0.1';
 
     if (!email || !email.includes('@')) {
       return NextResponse.json({ success: false, error: 'Valid email address required.' }, { status: 400 });
@@ -42,6 +48,47 @@ export async function POST(req: NextRequest) {
     }
 
     const admin = getSupabaseAdmin();
+
+    // 1. Anti-Abuse Check: 1 Account Per Device / IP Policy
+    const { data: controls } = await admin
+      .from('platform_controls')
+      .select('one_account_per_ip')
+      .eq('id', 'global')
+      .maybeSingle();
+
+    const enforceOnePerDevice = controls ? controls.one_account_per_ip !== false : true;
+
+    if (enforceOnePerDevice) {
+      // Check IP address duplicate
+      if (clientIp && clientIp !== '127.0.0.1' && clientIp !== '::1') {
+        const { count: ipCount } = await admin
+          .from('creators')
+          .select('id', { count: 'exact', head: true })
+          .eq('registration_ip', clientIp);
+
+        if (ipCount && ipCount > 0) {
+          return NextResponse.json({
+            success: false,
+            error: 'Aap is device / IP address par pehle se account bana chuke hain (1 account per device policy).'
+          }, { status: 403 });
+        }
+      }
+
+      // Check deviceId duplicate
+      if (deviceId) {
+        const { count: devCount } = await admin
+          .from('creators')
+          .select('id', { count: 'exact', head: true })
+          .eq('device_id', deviceId);
+
+        if (devCount && devCount > 0) {
+          return NextResponse.json({
+            success: false,
+            error: 'Aap is device par pehle se account bana chuke hain (1 account per device policy).'
+          }, { status: 403 });
+        }
+      }
+    }
 
     // Check username availability before creating Auth user
     const { data: existingSlug } = await admin
@@ -80,7 +127,7 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
-    const { error: insertErr } = await admin.from('creators').insert({
+    const creatorPayload: Record<string, unknown> = {
       id: createdAuth.user.id,
       username,
       email,
@@ -94,8 +141,20 @@ export async function POST(req: NextRequest) {
       plan: 'free',
       max_pairs: 1,
       verified_referrals_count: 0,
-      referred_by: validReferrer
-    });
+      referred_by: validReferrer,
+      registration_ip: clientIp,
+      device_id: deviceId
+    };
+
+    let { error: insertErr } = await admin.from('creators').insert(creatorPayload);
+
+    // Graceful fallback if registration_ip or device_id columns not migrated yet
+    if (insertErr && /column.*does not exist/i.test(insertErr.message)) {
+      delete creatorPayload.registration_ip;
+      delete creatorPayload.device_id;
+      const retry = await admin.from('creators').insert(creatorPayload);
+      insertErr = retry.error;
+    }
 
     if (insertErr) {
       // Roll back orphan auth account cleanly
