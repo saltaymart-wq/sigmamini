@@ -5,19 +5,8 @@ import Link from 'next/link';
 import { PortalShell } from '@/components/PortalShell';
 import { ImageKitUploader } from '@/components/ImageKitUploader';
 import { getSupabaseBrowser } from '@/lib/supabaseClients';
-import { Copy, Check, Crown, Sparkles, Trash2, Loader2, Save, RefreshCw, ExternalLink, Lock } from 'lucide-react';
+import { Copy, Check, Crown, Sparkles, Trash2, Loader2, Save, RefreshCw, ExternalLink, Lock, Image as ImageIcon, X } from 'lucide-react';
 import { FaFacebook, FaTiktok, FaInstagram, FaYoutube, FaGlobe, FaWhatsapp } from 'react-icons/fa6';
-
-function detectPlatformFromUrl(rawUrl: string, nameHint = '') {
-  const url = String(rawUrl || '').toLowerCase();
-  const hint = String(nameHint || '').toLowerCase();
-  if (hint === 'facebook' || url.includes('facebook.com') || url.includes('fb.com') || url.includes('fb.watch')) return 'facebook';
-  if (hint === 'tiktok' || url.includes('tiktok.com')) return 'tiktok';
-  if (hint === 'instagram' || url.includes('instagram.com') || url.includes('instagr.am')) return 'instagram';
-  if (hint === 'youtube' || url.includes('youtube.com') || url.includes('youtu.be')) return 'youtube';
-  if (hint === 'whatsapp' || url.includes('whatsapp.com/channel') || /@newsletter/i.test(url)) return 'whatsapp';
-  return 'website';
-}
 
 interface CreatorData {
   id: string;
@@ -30,6 +19,10 @@ interface CreatorData {
   channel_link: string;
   channel_jid: string;
   channel_name?: string;
+  social_platform?: string;
+  social_link?: string;
+  social_label?: string;
+  wallpaper_url?: string;
   plan: string;
   max_pairs: number;
   verified_referrals_count: number;
@@ -66,13 +59,23 @@ export default function CreatorAdminPage({
   const [bots, setBots] = useState<BotItem[]>([]);
   const [referrals, setReferrals] = useState<RefItem[]>([]);
 
+  // Form State
   const [botName, setBotName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [ownerNumber, setOwnerNumber] = useState('');
   const [menuPicUrl, setMenuPicUrl] = useState('');
+  
+  // WhatsApp Channel (Separate dedicated field)
   const [channelLink, setChannelLink] = useState('');
-  const [platform, setPlatform] = useState('website');
-  const [customLabel, setCustomLabel] = useState('');
+
+  // Custom Social Button (5 platforms)
+  const [socialPlatform, setSocialPlatform] = useState('website');
+  const [socialLink, setSocialLink] = useState('');
+  const [socialLabel, setSocialLabel] = useState('');
+
+  // Background Wallpaper
+  const [wallpaperUrl, setWallpaperUrl] = useState('');
+
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
   const [copiedRef, setCopiedRef] = useState(false);
@@ -111,14 +114,10 @@ export default function CreatorAdminPage({
       setOwnerNumber(c.owner_number || '');
       setMenuPicUrl(c.menu_pic_url || '');
       setChannelLink(c.channel_link || '');
-      const rawPlatform = String(c.channel_name || '').toLowerCase().trim();
-      const detected = detectPlatformFromUrl(c.channel_link || '', rawPlatform);
-      setPlatform(detected);
-      if (c.channel_name && !['website', 'facebook', 'tiktok', 'instagram', 'youtube', 'whatsapp'].includes(rawPlatform)) {
-        setCustomLabel(c.channel_name);
-      } else {
-        setCustomLabel('');
-      }
+      setSocialPlatform(c.social_platform || 'website');
+      setSocialLink(c.social_link || '');
+      setSocialLabel(c.social_label || '');
+      setWallpaperUrl(c.wallpaper_url || '');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Load failed.');
     } finally {
@@ -164,7 +163,11 @@ export default function CreatorAdminPage({
           ownerNumber,
           menuPicUrl,
           channelLink,
-          channelName: customLabel.trim() || platform,
+          channelName: 'View Channel',
+          socialPlatform,
+          socialLink,
+          socialLabel,
+          wallpaperUrl,
           ...(resolvedJid ? { channelJid: resolvedJid } : {})
         })
       });
@@ -307,49 +310,54 @@ export default function CreatorAdminPage({
         </section>
 
         <div className="grid lg:grid-cols-2 gap-4 sm:gap-5 items-start">
-          <form onSubmit={handleSaveBranding} className="frosted-ios-card rounded-[28px] p-5 sm:p-6 space-y-3.5">
-            <h2 className="text-base font-extrabold text-[#141d30]">Bot Branding</h2>
+          <form onSubmit={handleSaveBranding} className="frosted-ios-card rounded-[28px] p-5 sm:p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-[#141d30]">Bot Customization & Branding</h2>
             {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
             {saveMsg && <p className="text-xs font-bold text-[#0b8d70]">{saveMsg}</p>}
-            <div>
-              <label className="block text-xs font-bold text-[#3d506b] mb-1">Bot Name</label>
-              <input value={botName} onChange={(e) => setBotName(e.target.value)} className="frosted-input w-full h-11 px-3.5 rounded-2xl text-sm font-semibold" />
+
+            {/* Basic Info */}
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-[#3d506b] mb-1">Bot Name</label>
+                <input value={botName} onChange={(e) => setBotName(e.target.value)} className="frosted-input w-full h-11 px-3.5 rounded-2xl text-sm font-semibold" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#3d506b] mb-1">Owner Name</label>
+                <input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} className="frosted-input w-full h-11 px-3.5 rounded-2xl text-sm font-semibold" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#3d506b] mb-1">Owner WhatsApp Number</label>
+                <input value={ownerNumber} onChange={(e) => setOwnerNumber(e.target.value)} className="frosted-input w-full h-11 px-3.5 rounded-2xl font-mono text-sm font-semibold" />
+              </div>
             </div>
-            <div>
-              <label className="block text-xs font-bold text-[#3d506b] mb-1">Owner Name</label>
-              <input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} className="frosted-input w-full h-11 px-3.5 rounded-2xl text-sm font-semibold" />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-[#3d506b] mb-1">Owner WhatsApp Number</label>
-              <input value={ownerNumber} onChange={(e) => setOwnerNumber(e.target.value)} className="frosted-input w-full h-11 px-3.5 rounded-2xl font-mono text-sm font-semibold" />
-            </div>
-            <div className="space-y-2 pt-1">
+
+            {/* Custom Social / Website Button Section */}
+            <div className="space-y-2.5 pt-2 border-t border-white/60">
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-bold text-[#3d506b]">
-                  Social Media / Website Button
+                  Custom Social Media / Website Button
                 </label>
-                <span className="text-[11px] font-semibold text-[#0b8d70]">
-                  Active: {platform.toUpperCase()}
+                <span className="text-[11px] font-semibold text-[#226bff]">
+                  Selected: {socialPlatform.toUpperCase()}
                 </span>
               </div>
 
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 p-1 rounded-2xl glass-subpanel">
+              <div className="grid grid-cols-5 gap-1.5 p-1 rounded-2xl glass-subpanel">
                 {[
                   { id: 'facebook', label: 'Facebook', icon: FaFacebook, color: 'text-[#1877f2]' },
                   { id: 'tiktok', label: 'TikTok', icon: FaTiktok, color: 'text-black dark:text-white' },
                   { id: 'instagram', label: 'Instagram', icon: FaInstagram, color: 'text-[#e1306c]' },
                   { id: 'youtube', label: 'YouTube', icon: FaYoutube, color: 'text-[#ff0000]' },
                   { id: 'website', label: 'Website', icon: FaGlobe, color: 'text-[#226bff]' },
-                  { id: 'whatsapp', label: 'Channel', icon: FaWhatsapp, color: 'text-[#25d366]' },
                 ].map((item) => {
                   const Icon = item.icon;
-                  const active = platform === item.id;
+                  const active = socialPlatform === item.id;
                   return (
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setPlatform(item.id)}
-                      className={`h-9 px-1.5 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer ${
+                      onClick={() => setSocialPlatform(item.id)}
+                      className={`h-9 px-1 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer ${
                         active
                           ? 'frosted-seg-active shadow-sm border border-white'
                           : 'hover:bg-white/40 text-[#5c708e]'
@@ -357,7 +365,7 @@ export default function CreatorAdminPage({
                       title={item.label}
                     >
                       <Icon className={`w-3.5 h-3.5 ${item.color} shrink-0`} />
-                      <span className="truncate">{item.label}</span>
+                      <span className="truncate hidden sm:inline">{item.label}</span>
                     </button>
                   );
                 })}
@@ -365,19 +373,13 @@ export default function CreatorAdminPage({
 
               <div>
                 <input
-                  value={channelLink}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setChannelLink(val);
-                    const auto = detectPlatformFromUrl(val);
-                    if (val.trim()) setPlatform(auto);
-                  }}
+                  value={socialLink}
+                  onChange={(e) => setSocialLink(e.target.value)}
                   placeholder={
-                    platform === 'facebook' ? 'https://facebook.com/yourpage' :
-                    platform === 'tiktok' ? 'https://tiktok.com/@yourusername' :
-                    platform === 'instagram' ? 'https://instagram.com/yourusername' :
-                    platform === 'youtube' ? 'https://youtube.com/@yourchannel' :
-                    platform === 'whatsapp' ? 'https://whatsapp.com/channel/0029Va...' :
+                    socialPlatform === 'facebook' ? 'https://facebook.com/yourpage' :
+                    socialPlatform === 'tiktok' ? 'https://tiktok.com/@yourusername' :
+                    socialPlatform === 'instagram' ? 'https://instagram.com/yourusername' :
+                    socialPlatform === 'youtube' ? 'https://youtube.com/@yourchannel' :
                     'https://yourwebsite.com'
                   }
                   className="frosted-input w-full h-11 px-3.5 rounded-2xl font-mono text-xs sm:text-sm font-semibold"
@@ -386,23 +388,88 @@ export default function CreatorAdminPage({
 
               <div>
                 <input
-                  value={customLabel}
-                  onChange={(e) => setCustomLabel(e.target.value)}
-                  placeholder="Custom Button Title (Optional e.g. Follow Me / Visit Store)"
+                  value={socialLabel}
+                  onChange={(e) => setSocialLabel(e.target.value)}
+                  placeholder="Custom Button Title (Optional e.g. Follow on Instagram / Visit Website)"
                   className="frosted-input w-full h-9 px-3.5 rounded-xl text-xs font-semibold text-[#3d506b]"
                 />
               </div>
             </div>
-            <div>
-              <label className="block text-xs font-bold text-[#3d506b] mb-1">Menu Picture</label>
+
+            {/* Official WhatsApp Channel (Separated Below!) */}
+            <div className="space-y-2 pt-2 border-t border-white/60">
+              <div className="flex items-center gap-2">
+                <FaWhatsapp className="w-4 h-4 text-[#25d366]" />
+                <label className="block text-xs font-bold text-[#3d506b]">
+                  Official WhatsApp Channel (Bot Newsletter)
+                </label>
+              </div>
+              <p className="text-[11px] text-[#5c708e]">
+                Bot ke WhatsApp Menu aur Pairing Page par official channel badge ke liye channel link enter karein:
+              </p>
+              <input
+                value={channelLink}
+                onChange={(e) => setChannelLink(e.target.value)}
+                placeholder="https://whatsapp.com/channel/0029Va..."
+                className="frosted-input w-full h-11 px-3.5 rounded-2xl font-mono text-xs sm:text-sm font-semibold"
+              />
+            </div>
+
+            {/* Background Wallpaper */}
+            <div className="space-y-2 pt-2 border-t border-white/60">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <ImageIcon className="w-4 h-4 text-[#226bff]" />
+                  <label className="block text-xs font-bold text-[#3d506b]">
+                    Pairing Site Background Wallpaper
+                  </label>
+                </div>
+                {wallpaperUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setWallpaperUrl('')}
+                    className="text-[11px] text-rose-500 hover:text-rose-700 font-bold inline-flex items-center gap-0.5 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" /> Remove
+                  </button>
+                )}
+              </div>
+              <p className="text-[11px] text-[#5c708e]">
+                Apni pairing site (/{creator.username}) ke background me custom wallpaper set karein.
+              </p>
+              <ImageKitUploader currentUrl={wallpaperUrl} onUploaded={setWallpaperUrl} />
+              <input
+                value={wallpaperUrl}
+                onChange={(e) => setWallpaperUrl(e.target.value)}
+                placeholder="Or paste direct image URL (https://...)"
+                className="frosted-input w-full h-9 px-3.5 rounded-xl text-xs font-mono font-semibold text-[#3d506b]"
+              />
+              {wallpaperUrl && (
+                <div className="relative rounded-2xl overflow-hidden border border-white/80 shadow-inner h-24 bg-slate-900/10">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={wallpaperUrl} alt="Wallpaper Preview" className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
+                    <span className="text-[10px] font-bold text-white bg-black/60 px-2 py-0.5 rounded-full backdrop-blur-sm">
+                      Pairing Page Background Preview
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Menu Picture */}
+            <div className="pt-2 border-t border-white/60">
+              <label className="block text-xs font-bold text-[#3d506b] mb-1">Bot Menu Profile Picture</label>
               <ImageKitUploader currentUrl={menuPicUrl} onUploaded={setMenuPicUrl} />
             </div>
-            <button type="submit" disabled={saving} className="cta-liquid-btn w-full h-12 rounded-2xl text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 cursor-pointer">
+
+            <button type="submit" disabled={saving} className="cta-liquid-btn w-full h-12 rounded-2xl text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg">
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              <span>Save Changes</span>
+              <span>Save & Apply Live</span>
             </button>
           </form>
 
+          {/* Right column: Hosted Bots & Referrals */}
           <div className="space-y-4 sm:space-y-5">
             <section className="frosted-ios-card rounded-[28px] p-5 sm:p-6">
               <h2 className="text-base font-extrabold text-[#141d30] mb-3">

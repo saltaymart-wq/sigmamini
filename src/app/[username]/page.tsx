@@ -10,58 +10,49 @@ import { FaFacebook, FaTiktok, FaInstagram, FaYoutube, FaGlobe, FaWhatsapp } fro
 
 export const dynamic = 'force-dynamic';
 
-function resolveSocialBadge(link: string, rawName?: string) {
+function resolveSocialBadge(link: string, rawPlatform?: string, customLabel?: string) {
+  const p = String(rawPlatform || '').trim().toLowerCase();
   const url = String(link || '').trim().toLowerCase();
-  const name = String(rawName || '').trim().toLowerCase();
 
-  if (name === 'facebook' || url.includes('facebook.com') || url.includes('fb.com') || url.includes('fb.watch')) {
+  if (p === 'facebook' || url.includes('facebook.com') || url.includes('fb.com')) {
     return {
       type: 'facebook',
-      label: rawName && !['facebook', 'fb'].includes(name) ? rawName : 'Follow on Facebook',
+      label: customLabel || 'Follow on Facebook',
       icon: FaFacebook,
       color: 'text-[#1877f2]',
       bg: 'frosted-ios-card border-[#1877f2]/30 hover:border-[#1877f2]/60',
     };
   }
-  if (name === 'tiktok' || url.includes('tiktok.com')) {
+  if (p === 'tiktok' || url.includes('tiktok.com')) {
     return {
       type: 'tiktok',
-      label: rawName && !['tiktok', 'tt'].includes(name) ? rawName : 'Follow on TikTok',
+      label: customLabel || 'Follow on TikTok',
       icon: FaTiktok,
       color: 'text-[#000000] dark:text-white',
       bg: 'frosted-ios-card border-black/20 hover:border-black/40',
     };
   }
-  if (name === 'instagram' || url.includes('instagram.com') || url.includes('instagr.am')) {
+  if (p === 'instagram' || url.includes('instagram.com') || url.includes('instagr.am')) {
     return {
       type: 'instagram',
-      label: rawName && !['instagram', 'insta', 'ig'].includes(name) ? rawName : 'Follow on Instagram',
+      label: customLabel || 'Follow on Instagram',
       icon: FaInstagram,
       color: 'text-[#e1306c]',
       bg: 'frosted-ios-card border-[#e1306c]/30 hover:border-[#e1306c]/60',
     };
   }
-  if (name === 'youtube' || url.includes('youtube.com') || url.includes('youtu.be')) {
+  if (p === 'youtube' || url.includes('youtube.com') || url.includes('youtu.be')) {
     return {
       type: 'youtube',
-      label: rawName && !['youtube', 'yt'].includes(name) ? rawName : 'Watch on YouTube',
+      label: customLabel || 'Watch on YouTube',
       icon: FaYoutube,
       color: 'text-[#ff0000]',
       bg: 'frosted-ios-card border-[#ff0000]/30 hover:border-[#ff0000]/60',
     };
   }
-  if (name === 'whatsapp' || url.includes('whatsapp.com/channel') || /@newsletter/i.test(url)) {
-    return {
-      type: 'whatsapp',
-      label: rawName && !['whatsapp', 'channel'].includes(name) ? rawName : 'View Official Channel',
-      icon: FaWhatsapp,
-      color: 'text-[#25d366]',
-      bg: 'frosted-mint-card text-[#0b8d70]',
-    };
-  }
   return {
     type: 'website',
-    label: rawName && !['website', 'site', 'web'].includes(name) ? rawName : 'Visit Official Website',
+    label: customLabel || 'Visit Official Website',
     icon: FaGlobe,
     color: 'text-[#226bff]',
     bg: 'frosted-ios-card border-[#226bff]/30 hover:border-[#226bff]/60',
@@ -73,11 +64,27 @@ async function loadPublicCreator(rawSlug: string) {
   const username = normalizeUsername(rawSlug);
   if (!username) return null;
   const admin = getSupabaseAdmin();
-  const { data: creator } = await admin
+
+  let { data: creator, error: creatorErr } = await admin
     .from('creators')
-    .select('id, username, bot_name, owner_name, menu_pic_url, channel_link, channel_name, plan, max_pairs, verified_referrals_count, is_suspended')
+    .select('id, username, bot_name, owner_name, menu_pic_url, channel_link, channel_name, plan, max_pairs, verified_referrals_count, is_suspended, social_platform, social_link, social_label, wallpaper_url')
     .eq('username', username)
     .maybeSingle();
+
+  if (creatorErr && /column.*does not exist/i.test(creatorErr.message)) {
+    const fallbackRes = await admin
+      .from('creators')
+      .select('id, username, bot_name, owner_name, menu_pic_url, channel_link, channel_name, plan, max_pairs, verified_referrals_count, is_suspended')
+      .eq('username', username)
+      .maybeSingle();
+    creator = fallbackRes.data ? {
+      ...fallbackRes.data,
+      social_platform: 'website',
+      social_link: '',
+      social_label: '',
+      wallpaper_url: ''
+    } : null;
+  }
 
   if (!creator || creator.is_suspended) return null;
 
@@ -130,7 +137,16 @@ export default async function CreatorPairPage({
 
   return (
     <PortalShell brandName={creator.bot_name} showCreateCta={false}>
-      <div className="max-w-[500px] lg:max-w-4xl mx-auto grid lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+      {creator.wallpaper_url && (
+        <div
+          className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat pointer-events-none transition-all duration-700"
+          style={{ backgroundImage: `url(${creator.wallpaper_url})` }}
+        >
+          <div className="absolute inset-0 bg-slate-950/25 backdrop-blur-[2px]" />
+        </div>
+      )}
+
+      <div className="relative z-10 max-w-[500px] lg:max-w-4xl mx-auto grid lg:grid-cols-12 gap-4 sm:gap-5 items-start">
         <section className="lg:col-span-5 frosted-ios-card rounded-[28px] p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-3.5">
             {creator.menu_pic_url ? (
@@ -173,15 +189,16 @@ export default async function CreatorPairPage({
             </div>
           </div>
 
-          {creator.channel_link && (() => {
-            const badge = resolveSocialBadge(creator.channel_link, creator.channel_name);
+          {/* Custom Social / Website Button */}
+          {creator.social_link && (() => {
+            const badge = resolveSocialBadge(creator.social_link, creator.social_platform, creator.social_label);
             const Icon = badge.icon;
             return (
               <a
-                href={creator.channel_link}
+                href={creator.social_link}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`w-full h-11 rounded-2xl ${badge.bg} hover:brightness-98 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-98 text-[#141d30]`}
+                className={`w-full h-11 rounded-2xl ${badge.bg} hover:brightness-98 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-98 text-[#141d30] shadow-sm`}
               >
                 <Icon className={`w-4 h-4 ${badge.color} shrink-0`} />
                 <span className="truncate">{badge.label}</span>
@@ -189,6 +206,20 @@ export default async function CreatorPairPage({
               </a>
             );
           })()}
+
+          {/* Dedicated Official WhatsApp Channel Button */}
+          {creator.channel_link && (
+            <a
+              href={creator.channel_link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full h-11 rounded-2xl frosted-mint-card text-[#0b8d70] hover:brightness-98 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-98 shadow-sm"
+            >
+              <FaWhatsapp className="w-4 h-4 text-[#25d366] shrink-0" />
+              <span className="truncate">View Official Channel</span>
+              <ExternalLink className="w-3.5 h-3.5 text-[#0b8d70] shrink-0" />
+            </a>
+          )}
         </section>
 
         <section className="lg:col-span-7 space-y-3.5">

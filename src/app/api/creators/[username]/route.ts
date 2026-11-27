@@ -23,11 +23,26 @@ export async function GET(
     }
 
     const admin = getSupabaseAdmin();
-    const { data: creator } = await admin
+    let { data: creator, error: creatorErr } = await admin
       .from('creators')
-      .select('id, username, email, bot_name, owner_name, owner_number, menu_pic_url, channel_link, channel_jid, channel_name, plan, max_pairs, verified_referrals_count, is_suspended, created_at')
+      .select('id, username, email, bot_name, owner_name, owner_number, menu_pic_url, channel_link, channel_jid, channel_name, plan, max_pairs, verified_referrals_count, is_suspended, created_at, social_platform, social_link, social_label, wallpaper_url')
       .eq('username', username)
       .maybeSingle();
+
+    if (creatorErr && /column.*does not exist/i.test(creatorErr.message)) {
+      const fallbackRes = await admin
+        .from('creators')
+        .select('id, username, email, bot_name, owner_name, owner_number, menu_pic_url, channel_link, channel_jid, channel_name, plan, max_pairs, verified_referrals_count, is_suspended, created_at')
+        .eq('username', username)
+        .maybeSingle();
+      creator = fallbackRes.data ? {
+        ...fallbackRes.data,
+        social_platform: 'website',
+        social_link: '',
+        social_label: '',
+        wallpaper_url: ''
+      } : null;
+    }
 
     if (!creator || creator.is_suspended) {
       return NextResponse.json({ success: false, error: 'Bot page not found.' }, { status: 404 });
@@ -65,6 +80,10 @@ export async function GET(
         success: true,
         creator: {
           ...creator,
+          social_platform: creator.social_platform || 'website',
+          social_link: creator.social_link || '',
+          social_label: creator.social_label || '',
+          wallpaper_url: creator.wallpaper_url || '',
           plan: isPro ? 'pro' : creator.plan,
           max_pairs: effectiveMaxPairs,
           activePairs: activeCount || 0
@@ -92,6 +111,10 @@ export async function GET(
         menu_pic_url: creator.menu_pic_url,
         channel_link: creator.channel_link,
         channel_name: creator.channel_name,
+        social_platform: creator.social_platform || 'website',
+        social_link: creator.social_link || '',
+        social_label: creator.social_label || '',
+        wallpaper_url: creator.wallpaper_url || '',
         plan: isPro ? 'pro' : creator.plan,
         max_pairs: effectiveMaxPairs,
         verified_referrals_count: creator.verified_referrals_count,
@@ -162,13 +185,43 @@ export async function PATCH(
     if (body.channelName !== undefined) {
       updates.channel_name = String(body.channelName || '').trim().slice(0, 64);
     }
+    if (body.socialPlatform !== undefined) {
+      const p = String(body.socialPlatform || 'website').toLowerCase().trim();
+      updates.social_platform = ['facebook', 'tiktok', 'instagram', 'youtube', 'website'].includes(p) ? p : 'website';
+    }
+    if (body.socialLink !== undefined) {
+      updates.social_link = String(body.socialLink || '').trim().slice(0, 500);
+    }
+    if (body.socialLabel !== undefined) {
+      updates.social_label = String(body.socialLabel || '').trim().slice(0, 60);
+    }
+    if (body.wallpaperUrl !== undefined) {
+      const rawWall = String(body.wallpaperUrl || '').trim();
+      updates.wallpaper_url = (rawWall.startsWith('https://') || rawWall.startsWith('http://')) ? rawWall.slice(0, 500) : '';
+    }
 
-    const { data: updatedCreator, error } = await admin
+    let { data: updatedCreator, error } = await admin
       .from('creators')
       .update(updates)
       .eq('id', creator.id)
       .select('id, username, bot_name, owner_name, owner_number, menu_pic_url, channel_link, channel_jid')
       .single();
+
+    if (error && /column.*does not exist/i.test(error.message)) {
+      const safeUpdates = { ...updates };
+      delete safeUpdates.social_platform;
+      delete safeUpdates.social_link;
+      delete safeUpdates.social_label;
+      delete safeUpdates.wallpaper_url;
+      const retry = await admin
+        .from('creators')
+        .update(safeUpdates)
+        .eq('id', creator.id)
+        .select('id, username, bot_name, owner_name, owner_number, menu_pic_url, channel_link, channel_jid')
+        .single();
+      updatedCreator = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 });
