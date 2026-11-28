@@ -11,6 +11,8 @@ export async function GET() {
       totalNodes: nodes.length,
       totalCapacity,
       totalActive
+    }, {
+      headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' }
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Stats error';

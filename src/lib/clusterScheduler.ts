@@ -66,8 +66,24 @@ export async function selectBestWorkerNode(): Promise<WorkerNodeRecord | null> {
   const nodes = await listAllWorkerNodes();
   if (!nodes.length) return null;
 
-  // Live probe top 8 least-loaded nodes in parallel so stale heartbeats never misroute
-  const probeTargets = nodes.slice(0, 8);
+  // Prefer nodes with a fresh heartbeat (< 15m), accepting_pairs=true, low RAM, and lowest active sessions
+  // so dead/stale active_sessions=0 rows never starve live servers #9..#100.
+  const nowMs = Date.now();
+  const FRESH_MS = 15 * 60 * 1000;
+  const sorted = [...nodes].sort((a, b) => {
+    const aHb = a.last_heartbeat_at ? new Date(a.last_heartbeat_at).getTime() : 0;
+    const bHb = b.last_heartbeat_at ? new Date(b.last_heartbeat_at).getTime() : 0;
+    const aFresh = aHb > 0 ? nowMs - aHb <= FRESH_MS : false;
+    const bFresh = bHb > 0 ? nowMs - bHb <= FRESH_MS : false;
+    const aReady = aFresh && a.accepting_pairs !== false && a.active_sessions < a.max_sessions && a.ram_mb < RAM_SOFT_LIMIT_MB;
+    const bReady = bFresh && b.accepting_pairs !== false && b.active_sessions < b.max_sessions && b.ram_mb < RAM_SOFT_LIMIT_MB;
+    if (aReady !== bReady) return aReady ? -1 : 1;
+    if (aFresh !== bFresh) return aFresh ? -1 : 1;
+    return (a.active_sessions - b.active_sessions) || (a.ram_mb - b.ram_mb);
+  });
+
+  // Live probe top 12 candidates in parallel so stale heartbeats never misroute
+  const probeTargets = sorted.slice(0, 12);
   const probed = await Promise.all(
     probeTargets.map(async (node) => {
       try {
@@ -109,7 +125,7 @@ export async function selectBestWorkerNode(): Promise<WorkerNodeRecord | null> {
     return anyOnline[0];
   }
 
-  return nodes[0] || null;
+  return sorted[0] || nodes[0] || null;
 }
 
 export async function notifyWorkersRefreshTenant(
