@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { PortalShell } from '@/components/PortalShell';
@@ -65,7 +66,7 @@ function resolveSocialBadge(link: string, rawPlatform?: string, customLabel?: st
   };
 }
 
-async function loadPublicCreator(rawSlug: string) {
+const loadPublicCreator = cache(async function loadPublicCreator(rawSlug: string) {
   if (!rawSlug || rawSlug.includes('.')) return null;
   const username = normalizeUsername(rawSlug);
   if (!username || RESERVED_SLUGS.has(username)) return null;
@@ -96,20 +97,22 @@ async function loadPublicCreator(rawSlug: string) {
   if (!creator || creator.is_suspended) return null;
 
   const [liveBots, quotaSettings] = await Promise.all([
-    reconcileCreatorBotInstances(creator.id),
+    reconcileCreatorBotInstances(creator.id, { noStore: false }),
     getPlatformQuotaConfig()
   ]);
   const { isPro, isUnlimited, maxPairs } = getEffectiveCreatorQuota(creator, quotaSettings);
 
   return {
     ...creator,
+    bot_name: creator.bot_name || creator.username,
+    owner_name: creator.owner_name || creator.username,
     plan: isPro ? 'pro' : creator.plan,
     is_unlimited: isUnlimited,
     max_pairs: maxPairs,
     activePairs: liveBots.length,
     quotaSettings
   };
-}
+});
 
 export async function generateMetadata({
   params
@@ -172,7 +175,7 @@ export default async function CreatorPairPage({
               />
             ) : (
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-[20px] sigma-brand-mark flex items-center justify-center text-xl font-black text-white shrink-0">
-                {creator.bot_name.slice(0, 2).toUpperCase()}
+                {(creator.bot_name || creator.username || 'BT').slice(0, 2).toUpperCase()}
               </div>
             )}
             <div className="min-w-0">

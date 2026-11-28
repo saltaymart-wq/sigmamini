@@ -402,8 +402,14 @@ export interface ReconciledBotRow {
 /**
  * Reconciles bot_instances with live worker sockets so disconnected WhatsApp bots
  * automatically release creator slots for instant re-pairing.
+ * Pass `{ noStore: false }` when invoked from ISR/static pages so Next.js 15
+ * does not throw `app-static-to-dynamic-error` (`revalidate: 0 fetch`).
  */
-export async function reconcileCreatorBotInstances(creatorId: string): Promise<ReconciledBotRow[]> {
+export async function reconcileCreatorBotInstances(
+  creatorId: string,
+  options: { noStore?: boolean } = {}
+): Promise<ReconciledBotRow[]> {
+  const noStore = options.noStore !== false;
   const admin = getSupabaseAdmin();
 
   const stalePairingCutoff = new Date(Date.now() - 75 * 1000).toISOString();
@@ -465,7 +471,7 @@ export async function reconcileCreatorBotInstances(creatorId: string): Promise<R
             phones: groupBots.map((b) => decryptPhone(b.phone_number))
           }),
           signal: AbortSignal.timeout(2200),
-          cache: 'no-store'
+          ...(noStore ? { cache: 'no-store' as const } : { next: { revalidate: 30 } })
         });
         if (!res.ok) return;
         const json = await res.json().catch(() => null);
