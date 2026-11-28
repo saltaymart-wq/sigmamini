@@ -17,7 +17,9 @@ import {
   Trash2,
   Sliders,
   LogOut,
-  Phone
+  Phone,
+  Server,
+  Zap
 } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabaseClients';
 
@@ -48,6 +50,17 @@ export interface StatsData {
   totalWorkers: number;
 }
 
+export interface WorkerNodeItem {
+  id: string;
+  base_url: string;
+  is_active: boolean;
+  accepting_pairs?: boolean;
+  max_sessions: number;
+  active_sessions: number;
+  ram_mb?: number;
+  last_heartbeat_at?: string;
+}
+
 interface MasterAdminDashboardProps {
   masterKey: string;
   onLogout: () => void;
@@ -70,6 +83,9 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
 
   const [oneAccountPerIp, setOneAccountPerIp] = useState(true);
   const [creators, setCreators] = useState<CreatorItem[]>([]);
+  const [workers, setWorkers] = useState<WorkerNodeItem[]>([]);
+  const [workerUrlsText, setWorkerUrlsText] = useState('');
+  const [syncingWorkers, setSyncingWorkers] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [tabFilter, setTabFilter] = useState<'all' | 'free' | 'pro' | 'banned'>('all');
 
@@ -105,6 +121,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
 
       setStats(json.stats);
       setOneAccountPerIp(json.settings?.oneAccountPerIp !== false);
+      setWorkers(Array.isArray(json.workers) ? json.workers : []);
       setCreators(json.creators || []);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to fetch dashboard data.');
@@ -116,6 +133,34 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
   useEffect(() => {
     fetchDashboard();
   }, [fetchDashboard]);
+
+  async function handleSyncWorkers() {
+    setSyncingWorkers(true);
+    setError('');
+    setActionMsg('');
+    try {
+      const headers = await getAuthHeaders(true);
+      const res = await fetch('/api/admin/mradmin', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ action: 'sync_workers', urlsText: workerUrlsText })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Worker sync failed');
+      const nextWorkers = Array.isArray(json.workers) ? json.workers : [];
+      setWorkers(nextWorkers);
+      setStats((s) => ({ ...s, totalWorkers: nextWorkers.length }));
+      setWorkerUrlsText('');
+      const offNote = Array.isArray(json.offlineUrls) && json.offlineUrls.length
+        ? ` (${json.offlineUrls.length} offline/sleeping)`
+        : '';
+      setActionMsg(`Cluster Synced: ${json.onlineCount}/${json.totalChecked} Heroku dynos awake & active!${offNote}`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Worker sync failed');
+    } finally {
+      setSyncingWorkers(false);
+    }
+  }
 
   async function handleToggleAntiAbuse() {
     const nextVal = !oneAccountPerIp;
@@ -338,6 +383,59 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
             <span>{oneAccountPerIp ? 'RULE IS ACTIVE (ON)' : 'RULE IS DISABLED (OFF)'}</span>
           </button>
         </div>
+      </div>
+
+      {/* Zero-Config Worker Cluster (120+ Dynos Auto-Wake & Bulk Registration) */}
+      <div className="frosted-ios-card rounded-[28px] p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl frosted-mint-card text-[#0b8d70] flex items-center justify-center">
+              <Server className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-extrabold text-[#141d30]">
+                Zero-Config Heroku Cluster ({workers.length} Servers · {workers.reduce((s, w) => s + (w.max_sessions || 40), 0)} Slots)
+              </h2>
+              <p className="text-xs text-[#5c708e]">
+                Heroku par 0 Config Vars ke saath deploy karein aur neeche 1–120+ app URLs paste kar ke 1-click mein wake &amp; register karein.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSyncWorkers}
+            disabled={syncingWorkers}
+            className="cta-liquid-btn h-9 px-4 rounded-xl font-bold text-xs text-white inline-flex items-center gap-1.5 cursor-pointer shadow-md active:scale-95 transition"
+          >
+            <Zap className={`w-3.5 h-3.5 ${syncingWorkers ? 'animate-spin' : ''}`} />
+            <span>{syncingWorkers ? 'Waking & Syncing...' : 'Wake & Register Servers'}</span>
+          </button>
+        </div>
+
+        <textarea
+          rows={3}
+          value={workerUrlsText}
+          onChange={(e) => setWorkerUrlsText(e.target.value)}
+          placeholder="https://sigmamini-2.herokuapp.com&#10;https://sigmamini-3.herokuapp.com (one URL per line or comma-separated — khali chhor kar click karne se sab existing/env servers wake honge)"
+          className="frosted-input w-full p-3 rounded-2xl font-mono text-xs"
+        />
+
+        {workers.length > 0 && (
+          <div className="max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
+            {workers.map((w) => (
+              <div key={w.id} className="glass-subpanel rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                <div className="min-w-0">
+                  <p className="font-bold text-[#141d30] truncate">{w.id}</p>
+                  <p className="font-mono text-[10px] text-[#5c708e] truncate">{w.base_url.replace(/^https?:\/\//, '')}</p>
+                </div>
+                <span className="shrink-0 font-mono font-bold text-[#0b8d70]">
+                  {w.active_sessions}/{w.max_sessions || 40} · {w.ram_mb || 0}M
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Creators Management Table */}

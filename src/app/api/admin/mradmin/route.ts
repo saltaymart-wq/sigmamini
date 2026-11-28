@@ -3,7 +3,11 @@ import { getAuthenticatedCreatorFromRequest, getSupabaseAdmin } from '@/lib/supa
 import { isMasterAdminEmail, verifyMasterAdminSecret } from '@/lib/security';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { decryptPhone } from '@/lib/cryptoPhone';
-import { disconnectCreatorBotsOnWorkers } from '@/lib/clusterScheduler';
+import {
+  disconnectCreatorBotsOnWorkers,
+  parseWorkerUrlList,
+  syncAndWakeWorkerNodes
+} from '@/lib/clusterScheduler';
 
 async function authorizeMasterAdmin(req: NextRequest) {
   const clientIp = req.headers.get('cf-connecting-ip')
@@ -107,7 +111,9 @@ export async function GET(req: NextRequest) {
     // 4. Fetch workers
     const { data: workers } = await admin
       .from('worker_nodes')
-      .select('id, base_url, is_active, max_sessions, active_sessions');
+      .select('id, base_url, is_active, accepting_pairs, max_sessions, active_sessions, ram_mb, last_heartbeat_at')
+      .order('id', { ascending: true })
+      .limit(500);
 
     // 5. Fetch anti-abuse settings from platform_controls
     const { data: controls } = await admin
@@ -144,6 +150,7 @@ export async function GET(req: NextRequest) {
       settings: {
         oneAccountPerIp
       },
+      workers: workers || [],
       creators: creatorsWithCounts
     });
   } catch (err: unknown) {
@@ -243,6 +250,36 @@ export async function POST(req: NextRequest) {
       await admin.from('creators').delete().eq('id', creatorId);
       await admin.auth.admin.deleteUser(creatorId).catch(() => {});
       return NextResponse.json({ success: true, creatorId });
+    }
+
+    // Action 5: Wake & Bulk-Register Zero-Config Heroku Worker Dynos (120+ servers)
+    if (action === 'sync_workers') {
+      const urls = parseWorkerUrlList(String(body.urlsText || ''));
+      const result = await syncAndWakeWorkerNodes(urls);
+      const { data: updatedWorkers } = await admin
+        .from('worker_nodes')
+        .select('id, base_url, is_active, accepting_pairs, max_sessions, active_sessions, ram_mb, last_heartbeat_at')
+        .order('id', { ascending: true })
+        .limit(500);
+
+      return NextResponse.json({
+        success: true,
+        ...result,
+        workers: updatedWorkers || []
+      });
+    }
+
+    // Action 6: Delete/Remove Dead Worker Node
+    if (action === 'remove_worker') {
+      const workerId = String(body.workerId || '').trim();
+      if (!workerId || workerId === 'mini-1') {
+        return NextResponse.json({ success: false, error: 'Cannot delete primary node or empty ID.' }, { status: 400 });
+      }
+      const { error } = await admin.from('worker_nodes').delete().eq('id', workerId);
+      if (error) {
+        return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+      }
+      return NextResponse.json({ success: true, workerId });
     }
 
     return NextResponse.json({ success: false, error: 'Unknown action.' }, { status: 400 });

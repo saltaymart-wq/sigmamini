@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { getSupabaseAdmin } from './supabaseClients';
 import { isSafeHttpUrl } from './security';
 import { decryptPhone } from './cryptoPhone';
@@ -30,6 +31,143 @@ export function getConfiguredMainNodes(): string[] {
     .split(/[\s,]+/)
     .map((u) => u.trim().replace(/\/+$/, ''))
     .filter((u) => isSafeHttpUrl(u));
+}
+
+export function parseWorkerUrlList(raw: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of String(raw || '').split(/[\s,;]+/)) {
+    let clean = part.trim().replace(/\/+$/, '');
+    if (!clean) continue;
+    if (!/^https?:\/\//i.test(clean) && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(clean)) {
+      clean = `https://${clean}`;
+    }
+    if (isSafeHttpUrl(clean) && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+export function deriveUniqueWorkerIdForUrl(baseUrl: string, reportedWorkerId?: unknown): string {
+  if (baseUrl.includes('sigmaminibot-8fdafb0f00ef')) return 'mini-1';
+  const candidate = String(reportedWorkerId || '').trim().slice(0, 48);
+  if (candidate && candidate !== 'mini-1' && !candidate.startsWith('unidentified-')) {
+    return candidate;
+  }
+  const slug = baseUrl
+    .replace(/^https?:\/\//i, '')
+    .split('/')[0]
+    .split('.')[0]
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 48);
+  return slug || `w-${crypto.createHash('sha1').update(baseUrl).digest('hex').slice(0, 12)}`;
+}
+
+/**
+ * Probes all target Heroku worker URLs in batches of 25:
+ * - Wakes up freshly deployed 0-Config-Var Heroku dynos
+ * - Triggers their incoming Host-header auto-identity & 24/7 keepalive
+ * - Upserts their live slot/RAM metrics into Supabase `worker_nodes`
+ */
+export async function syncAndWakeWorkerNodes(extraUrls: string[] = []): Promise<{
+  totalChecked: number;
+  onlineCount: number;
+  offlineUrls: string[];
+}> {
+  const admin = getSupabaseAdmin();
+  const { data: existingRows } = await admin
+    .from('worker_nodes')
+    .select('id, base_url')
+    .limit(500);
+
+  const existingIdByUrl = new Map<string, string>();
+  const existingUrlById = new Map<string, string>();
+  const urlSet = new Set<string>();
+
+  for (const r of existingRows || []) {
+    const cleanUrl = String(r.base_url || '').trim().replace(/\/+$/, '');
+    if (cleanUrl) {
+      existingIdByUrl.set(cleanUrl, String(r.id));
+      existingUrlById.set(String(r.id), cleanUrl);
+      if (isSafeHttpUrl(cleanUrl)) urlSet.add(cleanUrl);
+    }
+  }
+  for (const u of [...getConfiguredEnvWorkerUrls(), ...extraUrls]) {
+    const clean = String(u || '').trim().replace(/\/+$/, '');
+    if (isSafeHttpUrl(clean)) urlSet.add(clean);
+  }
+
+  const allUrls = Array.from(urlSet);
+  const BATCH_SIZE = 25;
+  let onlineCount = 0;
+  const offlineUrls: string[] = [];
+
+  for (let i = 0; i < allUrls.length; i += BATCH_SIZE) {
+    const batch = allUrls.slice(i, i + BATCH_SIZE);
+    const settled = await Promise.all(
+      batch.map(async (baseUrl) => {
+        try {
+          const res = await fetch(`${baseUrl}/health?wake=1`, {
+            signal: AbortSignal.timeout(5500),
+            cache: 'no-store'
+          });
+          if (!res.ok) return { baseUrl, ok: false as const };
+          const d = await res.json().catch(() => null);
+          if (!d || typeof d !== 'object') return { baseUrl, ok: false as const };
+
+          const active = typeof d.activeSessions === 'number' ? d.activeSessions : (d.connected ? 1 : 0);
+          const max = Math.max(1, Math.min(80, Number(d.maxSessions) || 40));
+          const ram = Math.max(0, Number(d.ramUsageMb) || 0);
+          const accepting = d.acceptingPairs !== undefined ? Boolean(d.acceptingPairs) : (active < max && ram < RAM_SOFT_LIMIT_MB);
+          return {
+            baseUrl,
+            ok: true as const,
+            reportedId: d.workerId,
+            active,
+            max,
+            ram,
+            accepting
+          };
+        } catch {
+          return { baseUrl, ok: false as const };
+        }
+      })
+    );
+
+    for (const item of settled) {
+      if (!item.ok) {
+        offlineUrls.push(item.baseUrl);
+        continue;
+      }
+      onlineCount++;
+      const existingId = existingIdByUrl.get(item.baseUrl);
+      const metrics = {
+        max_sessions: item.max,
+        active_sessions: item.active,
+        ram_mb: item.ram,
+        accepting_pairs: item.accepting,
+        is_active: true,
+        last_heartbeat_at: new Date().toISOString()
+      };
+
+      if (existingId) {
+        await admin.from('worker_nodes').update(metrics).eq('id', existingId);
+      } else {
+        let newId = deriveUniqueWorkerIdForUrl(item.baseUrl, item.reportedId);
+        const ownerUrl = existingUrlById.get(newId);
+        if (ownerUrl && ownerUrl !== item.baseUrl) {
+          newId = `w-${crypto.createHash('sha1').update(item.baseUrl).digest('hex').slice(0, 12)}`;
+        }
+        await admin.from('worker_nodes').upsert({ id: newId, base_url: item.baseUrl, ...metrics }, { onConflict: 'base_url' });
+        existingIdByUrl.set(item.baseUrl, newId);
+        existingUrlById.set(newId, item.baseUrl);
+      }
+    }
+  }
+
+  return { totalChecked: allUrls.length, onlineCount, offlineUrls };
 }
 
 export async function listAllWorkerNodes(): Promise<WorkerNodeRecord[]> {
@@ -83,8 +221,13 @@ export async function selectBestWorkerNode(): Promise<WorkerNodeRecord | null> {
     return (a.active_sessions - b.active_sessions) || (a.ram_mb - b.ram_mb);
   });
 
-  // Live probe top 12 candidates in parallel so stale heartbeats never misroute
-  const probeTargets = sorted.slice(0, 12);
+  // Live probe top 12 ready candidates + up to 4 unseeded env nodes so newly added servers activate immediately
+  const unseededEnv = sorted.filter((n) => n.id.startsWith('env-') && !n.last_heartbeat_at).slice(0, 4);
+  const probeSet = new Map<string, WorkerNodeRecord>();
+  for (const n of [...sorted.slice(0, 12), ...unseededEnv]) {
+    probeSet.set(n.base_url, n);
+  }
+  const probeTargets = Array.from(probeSet.values());
   const probed = await Promise.all(
     probeTargets.map(async (node) => {
       try {
