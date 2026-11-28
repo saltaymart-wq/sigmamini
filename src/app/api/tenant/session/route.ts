@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedCreatorFromRequest, getSupabaseAdmin } from '@/lib/supabaseClients';
-import { isMasterAdminEmail, normalizePhone } from '@/lib/security';
+import { getEffectiveClusterSecret, isMasterAdminEmail, normalizePhone } from '@/lib/security';
 import { decryptPhone, getPhoneLookupValues } from '@/lib/cryptoPhone';
 
 export async function POST(req: NextRequest) {
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
         .eq('id', bot.worker_node_id)
         .maybeSingle();
 
-      const secret = process.env.CLUSTER_SECRET || '';
+      const secret = getEffectiveClusterSecret();
       if (worker?.base_url && secret) {
         await fetch(`${String(worker.base_url).replace(/\/+$/, '')}/internal/session-disconnect`, {
           method: 'POST',

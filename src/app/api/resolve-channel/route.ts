@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { extractChannelCodeOrJid } from '@/lib/security';
+import { extractChannelCodeOrJid, getEffectiveClusterSecret } from '@/lib/security';
 import { getConfiguredMainNodes, listAllWorkerNodes } from '@/lib/clusterScheduler';
 
 export async function POST(req: NextRequest) {
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Invalid WhatsApp Channel URL or JID.' }, { status: 400 });
     }
 
-    const secret = process.env.CLUSTER_SECRET || '';
+    const secret = getEffectiveClusterSecret();
     if (!secret) {
       return NextResponse.json({
         success: true,

@@ -59,7 +59,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const secret = req.headers.get('x-cluster-secret');
-    if (!verifyClusterSecret(secret)) {
+    if (!verifyClusterSecret(secret, { allowLegacyEnv: false })) {
       return NextResponse.json({ success: false, error: 'Unauthorized cluster secret' }, { status: 401 });
     }
 

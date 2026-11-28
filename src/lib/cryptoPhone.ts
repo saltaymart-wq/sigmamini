@@ -23,7 +23,6 @@ const HMAC_KEY_LEN = 32; // 256 bits for HMAC-SHA256
 function getMasterSecret(): string {
   return (
     process.env.PHONE_CRYPTO_SECRET ||
-    process.env.CLUSTER_SECRET ||
     'saqib_cluster_secure_mesh_2026'
   ).trim();
 }

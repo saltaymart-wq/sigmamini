@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabaseClients';
-import { isValidPhone, normalizePhone, normalizeUsername } from '@/lib/security';
+import { getEffectiveClusterSecret, isValidPhone, normalizePhone, normalizeUsername } from '@/lib/security';
 import {
   computePhoneHmac,
   decryptPhone,
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
-    const secret = process.env.CLUSTER_SECRET || '';
+    const secret = getEffectiveClusterSecret();
     if (!secret) {
       return NextResponse.json({ success: false, error: 'Server CLUSTER_SECRET missing.' }, { status: 500 });
     }

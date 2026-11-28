@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { getSupabaseAdmin } from './supabaseClients';
-import { isSafeHttpUrl } from './security';
+import { getEffectiveClusterSecret, isSafeHttpUrl } from './security';
 import { decryptPhone } from './cryptoPhone';
 
 export interface WorkerNodeRecord {
@@ -281,7 +281,7 @@ export async function notifyWorkersRefreshTenant(
   creatorId: string,
   tenantConfig?: Record<string, unknown> | null
 ): Promise<void> {
-  const secret = process.env.CLUSTER_SECRET || '';
+  const secret = getEffectiveClusterSecret();
   if (!secret || !creatorId) return;
 
   const admin = getSupabaseAdmin();
@@ -362,7 +362,7 @@ export async function reconcileCreatorBotInstances(creatorId: string): Promise<R
     .in('status', ['pairing', 'connected']);
 
   const bots = (rows || []) as ReconciledBotRow[];
-  const secret = process.env.CLUSTER_SECRET || '';
+  const secret = getEffectiveClusterSecret();
   if (!bots.length || !secret) return bots;
 
   const workerIds = Array.from(new Set(bots.map((b) => b.worker_node_id).filter(Boolean) as string[]));
@@ -446,7 +446,7 @@ export async function reconcileCreatorBotInstances(creatorId: string): Promise<R
  */
 export async function disconnectCreatorBotsOnWorkers(creatorId: string): Promise<void> {
   const admin = getSupabaseAdmin();
-  const secret = process.env.CLUSTER_SECRET || '';
+  const secret = getEffectiveClusterSecret();
 
   const { data: bots } = await admin
     .from('bot_instances')

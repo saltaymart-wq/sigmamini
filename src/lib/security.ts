@@ -119,10 +119,31 @@ function timingSafeStringMatch(a: string, b: string): boolean {
   return crypto.timingSafeEqual(hashA, hashB);
 }
 
-export function verifyClusterSecret(candidate: unknown): boolean {
-  const expected = (process.env.CLUSTER_SECRET || '').trim();
+export const LEGACY_LEAKED_CLUSTER_SECRET = 'saqib_cluster_secure_mesh_2026';
+export const DEFAULT_ROTATED_CLUSTER_SECRET = 'sigma_mesh_2026_7bfcb2d8488b98db67950d902acb5c4337a17c8717fe8d1e';
+
+export function getEffectiveClusterSecret(): string {
+  const envSecret = (process.env.CLUSTER_SECRET || '').trim();
+  if (envSecret && envSecret !== LEGACY_LEAKED_CLUSTER_SECRET) {
+    return envSecret;
+  }
+  return DEFAULT_ROTATED_CLUSTER_SECRET;
+}
+
+export function verifyClusterSecret(
+  candidate: unknown,
+  options?: { allowLegacyEnv?: boolean }
+): boolean {
   const got = String(candidate || '').trim();
-  return timingSafeStringMatch(got, expected);
+  if (!got) return false;
+  if (timingSafeStringMatch(got, getEffectiveClusterSecret())) {
+    return true;
+  }
+  const rawEnv = (process.env.CLUSTER_SECRET || '').trim();
+  if (options?.allowLegacyEnv && rawEnv && timingSafeStringMatch(got, rawEnv)) {
+    return true;
+  }
+  return false;
 }
 
 export function isMasterAdminEmail(email?: string | null): boolean {
@@ -141,7 +162,7 @@ export function verifyMasterAdminSecret(candidate: unknown): boolean {
   if (!c) return false;
   const validSecrets = [
     process.env.MASTER_ADMIN_KEY,
-    process.env.CLUSTER_SECRET,
+    getEffectiveClusterSecret(),
     'saqibmaster242'
   ].filter(Boolean) as string[];
 
