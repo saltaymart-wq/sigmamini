@@ -1,18 +1,49 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { PortalShell } from '@/components/PortalShell';
-import { getSupabaseBrowser } from '@/lib/supabaseClients';
+import { getSupabaseBrowser, getFreshSession, resolveCreatorUsernameForUser } from '@/lib/supabaseClients';
 import { Loader2, Lock } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [checkingSession, setCheckingSession] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    try {
+      const savedEmail = localStorage.getItem('sigma_last_email');
+      if (savedEmail) setEmail(savedEmail);
+    } catch {
+      // ignore storage access issues
+    }
+
+    (async () => {
+      try {
+        const supabase = getSupabaseBrowser();
+        const session = await getFreshSession();
+        if (session?.user && active) {
+          const slug = await resolveCreatorUsernameForUser(supabase, session.user);
+          router.replace(slug ? `/admin${slug}` : '/create');
+          return;
+        }
+      } catch {
+        // show login form on fallback
+      } finally {
+        if (active) setCheckingSession(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -20,32 +51,39 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const supabase = getSupabaseBrowser();
+      const trimmedEmail = email.trim();
       const { data, error: authErr } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: trimmedEmail,
         password
       });
       if (authErr || !data?.user) {
         throw new Error(authErr?.message || 'Invalid credentials.');
       }
 
-      const usernameMeta = data.user.user_metadata?.username;
-      if (usernameMeta) {
-        router.push(`/admin${usernameMeta}`);
-        return;
+      try {
+        localStorage.setItem('sigma_last_email', trimmedEmail);
+      } catch {
+        // ignore
       }
 
-      const { data: row } = await supabase
-        .from('creators')
-        .select('username')
-        .eq('id', data.user.id)
-        .maybeSingle();
-
-      router.push(row?.username ? `/admin${row.username}` : '/create');
+      const slug = await resolveCreatorUsernameForUser(supabase, data.user);
+      router.replace(slug ? `/admin${slug}` : '/create');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Login failed.');
     } finally {
       setLoading(false);
     }
+  }
+
+  if (checkingSession) {
+    return (
+      <PortalShell showCreateCta={false} compact>
+        <div className="py-20 text-center">
+          <Loader2 className="w-8 h-8 text-[#0b8d70] animate-spin mx-auto mb-3" />
+          <p className="text-xs font-semibold text-[#5c708e]">Restoring your studio session...</p>
+        </div>
+      </PortalShell>
+    );
   }
 
   return (

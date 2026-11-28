@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PortalShell } from '@/components/PortalShell';
 import { ImageKitUploader } from '@/components/ImageKitUploader';
-import { getSupabaseBrowser } from '@/lib/supabaseClients';
+import { getSupabaseBrowser, getFreshSession, resolveCreatorUsernameForUser, fetchWithFreshAuth } from '@/lib/supabaseClients';
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Copy, Check, ExternalLink } from 'lucide-react';
 
 export default function CreateBotPage() {
@@ -28,10 +28,12 @@ export default function CreateBotPage() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [existingUsername, setExistingUsername] = useState('');
   const [createdDone, setCreatedDone] = useState(false);
   const [copiedKey, setCopiedKey] = useState('');
 
   useEffect(() => {
+    let active = true;
     if (typeof window !== 'undefined') {
       const q = new URLSearchParams(window.location.search);
       const fromUrl = (q.get('refq') || q.get('ref') || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
@@ -41,10 +43,31 @@ export default function CreateBotPage() {
       if (resolved.length >= 3 && resolved.length <= 24) {
         setRefCode(resolved);
       }
+
+      try {
+        const savedEmail = localStorage.getItem('sigma_last_email');
+        if (savedEmail) setEmail((prev) => prev || savedEmail);
+      } catch {
+        // ignore
+      }
+
+      (async () => {
+        try {
+          const supabase = getSupabaseBrowser();
+          const session = await getFreshSession();
+          if (session?.user && active) {
+            const slug = await resolveCreatorUsernameForUser(supabase, session.user);
+            if (slug && active) setExistingUsername(slug);
+          }
+        } catch {
+          // ignore
+        }
+      })();
+
       fetch('/api/workers/stats')
         .then((r) => r.json())
         .then((d) => {
-          if (d?.quotaSettings) {
+          if (d?.quotaSettings && active) {
             setQuotaSettings({
               freeMaxBots: Number(d.quotaSettings.freeMaxBots ?? 1),
               proMaxBots: Number(d.quotaSettings.proMaxBots ?? 8),
@@ -54,22 +77,19 @@ export default function CreateBotPage() {
         })
         .catch(() => {});
     }
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function savePatch(fields: Record<string, unknown>) {
-    const supabase = getSupabaseBrowser();
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (!token) throw new Error('Login session expired — please login again.');
     const cleanUser = username.toLowerCase().replace(/[^a-z0-9_-]/g, '');
-    const res = await fetch(`/api/creators/${encodeURIComponent(cleanUser)}`, {
+    const res = await fetchWithFreshAuth(`/api/creators/${encodeURIComponent(cleanUser)}`, {
       method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(fields)
     });
+    if (!res) throw new Error('Login session expired — please login again.');
     const json = await res.json();
     if (!res.ok || !json.success) throw new Error(json.error || 'Could not save settings.');
   }
@@ -80,25 +100,21 @@ export default function CreateBotPage() {
     setLoading(true);
     try {
       const supabase = getSupabaseBrowser();
+      const trimmedEmail = email.trim();
       const { data, error: authErr } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: trimmedEmail,
         password
       });
       if (authErr || !data?.user) {
         throw new Error(authErr?.message || 'Invalid email or password.');
       }
-      const metaSlug = data.user.user_metadata?.username;
-      if (metaSlug) {
-        router.push(`/admin${metaSlug}`);
-        return;
+      try {
+        localStorage.setItem('sigma_last_email', trimmedEmail);
+      } catch {
+        // ignore
       }
-      const { data: row } = await supabase
-        .from('creators')
-        .select('username')
-        .eq('id', data.user.id)
-        .maybeSingle();
-
-      router.push(row?.username ? `/admin${row.username}` : '/create');
+      const slug = await resolveCreatorUsernameForUser(supabase, data.user);
+      router.replace(slug ? `/admin${slug}` : '/create');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Login failed.');
     } finally {
@@ -152,6 +168,12 @@ export default function CreateBotPage() {
         password
       });
       if (loginErr) throw loginErr;
+
+      try {
+        localStorage.setItem('sigma_last_email', email.trim());
+      } catch {
+        // ignore
+      }
 
       setUsername(cleanUser);
       if (!ownerName) setOwnerName(cleanUser);
@@ -337,6 +359,36 @@ export default function CreateBotPage() {
             </div>
           ) : (
             <>
+              {step === 1 && existingUsername && (
+                <div className="mb-4 frosted-mint-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-[#141d30]">
+                      Already Logged In as @{existingUsername}
+                    </p>
+                    <p className="text-[11px] text-[#455a76]">
+                      Aapka session saved hai — dubara login karne ki zaroorat nahi.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Link
+                      href={`/admin${existingUsername}`}
+                      className="cta-liquid-btn h-9 px-3.5 rounded-full text-white text-xs font-bold inline-flex items-center"
+                    >
+                      Open Studio
+                    </Link>
+                    <a
+                      href={`/${existingUsername}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="glass-control h-9 px-3 rounded-full text-xs font-bold text-[#141d30] inline-flex items-center gap-1"
+                    >
+                      <span>Pair Site</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+              )}
+
               {step === 1 && (
                 <div className="frosted-segmented p-1 rounded-full grid grid-cols-2 gap-1 mb-5">
                   <button

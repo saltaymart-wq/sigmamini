@@ -1,11 +1,12 @@
 'use client';
 
 import { useState, useEffect, useCallback, use } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { PortalShell } from '@/components/PortalShell';
 import { ImageKitUploader } from '@/components/ImageKitUploader';
-import { getSupabaseBrowser } from '@/lib/supabaseClients';
-import { Copy, Check, Crown, Sparkles, Trash2, Loader2, Save, RefreshCw, ExternalLink, Lock, Image as ImageIcon, X, Settings, LayoutDashboard, Infinity as InfinityIcon, Globe } from 'lucide-react';
+import { getSupabaseBrowser, getFreshSession, resolveCreatorUsernameForUser, fetchWithFreshAuth } from '@/lib/supabaseClients';
+import { Copy, Check, Crown, Sparkles, Trash2, Loader2, Save, RefreshCw, ExternalLink, Lock, Image as ImageIcon, X, Settings, LayoutDashboard, Infinity as InfinityIcon, Globe, LogOut } from 'lucide-react';
 import { FaFacebook, FaTiktok, FaInstagram, FaYoutube, FaGlobe, FaWhatsapp } from 'react-icons/fa6';
 
 interface CreatorData {
@@ -50,11 +51,17 @@ export default function CreatorAdminPage({
 }: {
   params: Promise<{ username: string }>;
 }) {
+  const router = useRouter();
   const resolved = use(params);
   const slug = String(resolved.username || '').toLowerCase().replace(/^admin/i, '');
 
   const [loading, setLoading] = useState(true);
   const [authRequired, setAuthRequired] = useState(false);
+  const [loggedInSlug, setLoggedInSlug] = useState<string | null>(null);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginSubmitting, setLoginSubmitting] = useState(false);
+  const [loginError, setLoginError] = useState('');
   const [error, setError] = useState('');
   const [creator, setCreator] = useState<CreatorData | null>(null);
   const [bots, setBots] = useState<BotItem[]>([]);
@@ -86,19 +93,28 @@ export default function CreatorAdminPage({
     setError('');
     try {
       const supabase = getSupabaseBrowser();
-      const { data: sess } = await supabase.auth.getSession();
-      const token = sess.session?.access_token;
-      if (!token) {
+      const session = await getFreshSession();
+      if (!session?.access_token) {
+        setLoggedInSlug(null);
         setAuthRequired(true);
         return;
       }
       setAuthRequired(false);
 
-      const res = await fetch(`/api/creators/${encodeURIComponent(slug)}?private=1`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const resolvedOwner = await resolveCreatorUsernameForUser(supabase, session.user);
+      setLoggedInSlug(resolvedOwner);
+
+      const res = await fetchWithFreshAuth(`/api/creators/${encodeURIComponent(slug)}?private=1`);
+      if (!res) {
+        setAuthRequired(true);
+        return;
+      }
       const json = await res.json();
-      if (res.status === 401 || res.status === 403) {
+      if (res.status === 401) {
+        setAuthRequired(true);
+        return;
+      }
+      if (res.status === 403) {
         setError(json.error || 'Apne sahi owner account se login karein.');
         return;
       }
@@ -134,8 +150,72 @@ export default function CreatorAdminPage({
   }, [slug]);
 
   useEffect(() => {
+    try {
+      const savedEmail = localStorage.getItem('sigma_last_email');
+      if (savedEmail) setLoginEmail(savedEmail);
+    } catch {
+      // ignore
+    }
+
     loadDashboard();
+
+    const supabase = getSupabaseBrowser();
+    const { data: authSub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN') {
+        loadDashboard();
+      } else if (event === 'SIGNED_OUT') {
+        setCreator(null);
+        setAuthRequired(true);
+      }
+    });
+
+    return () => {
+      authSub.subscription.unsubscribe();
+    };
   }, [loadDashboard]);
+
+  async function handleInlineSignIn(e: React.FormEvent) {
+    e.preventDefault();
+    setLoginError('');
+    setLoginSubmitting(true);
+    try {
+      const supabase = getSupabaseBrowser();
+      const trimmedEmail = loginEmail.trim();
+      const { data, error: authErr } = await supabase.auth.signInWithPassword({
+        email: trimmedEmail,
+        password: loginPassword
+      });
+      if (authErr || !data?.user) {
+        throw new Error(authErr?.message || 'Invalid email or password.');
+      }
+      try {
+        localStorage.setItem('sigma_last_email', trimmedEmail);
+      } catch {
+        // ignore
+      }
+      const ownerSlug = await resolveCreatorUsernameForUser(supabase, data.user);
+      if (ownerSlug && ownerSlug !== slug) {
+        router.replace(`/admin${ownerSlug}`);
+        return;
+      }
+      setLoginPassword('');
+      await loadDashboard();
+    } catch (err: unknown) {
+      setLoginError(err instanceof Error ? err.message : 'Login failed.');
+    } finally {
+      setLoginSubmitting(false);
+    }
+  }
+
+  async function handleSignOut() {
+    try {
+      const supabase = getSupabaseBrowser();
+      await supabase.auth.signOut();
+    } catch {
+      // ignore
+    }
+    router.push('/login');
+  }
 
   async function handleSaveBranding(e: React.FormEvent) {
     e.preventDefault();
@@ -143,11 +223,6 @@ export default function CreatorAdminPage({
     setSaveMsg('');
     setError('');
     try {
-      const supabase = getSupabaseBrowser();
-      const { data: sess } = await supabase.auth.getSession();
-      const token = sess.session?.access_token;
-      if (!token) throw new Error('Login expired.');
-
       let resolvedJid = '';
       if (channelLink.trim()) {
         const chRes = await fetch('/api/resolve-channel', {
@@ -159,12 +234,9 @@ export default function CreatorAdminPage({
         if (chData?.jid) resolvedJid = chData.jid;
       }
 
-      const res = await fetch(`/api/creators/${encodeURIComponent(slug)}`, {
+      const res = await fetchWithFreshAuth(`/api/creators/${encodeURIComponent(slug)}`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           botName,
           ownerName,
@@ -175,6 +247,7 @@ export default function CreatorAdminPage({
           ...(resolvedJid ? { channelJid: resolvedJid } : {})
         })
       });
+      if (!res) throw new Error('Login expired.');
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Save failed.');
       setSaveMsg('Bot settings saved & synced live!');
@@ -192,17 +265,9 @@ export default function CreatorAdminPage({
     setSaveMsg('');
     setError('');
     try {
-      const supabase = getSupabaseBrowser();
-      const { data: sess } = await supabase.auth.getSession();
-      const token = sess.session?.access_token;
-      if (!token) throw new Error('Login expired.');
-
-      const res = await fetch(`/api/creators/${encodeURIComponent(slug)}`, {
+      const res = await fetchWithFreshAuth(`/api/creators/${encodeURIComponent(slug)}`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           socialPlatform,
           socialLink,
@@ -210,6 +275,7 @@ export default function CreatorAdminPage({
           wallpaperUrl
         })
       });
+      if (!res) throw new Error('Login expired.');
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Web settings save failed.');
       setSaveMsg('Web settings saved & synced live!');
@@ -223,16 +289,9 @@ export default function CreatorAdminPage({
 
   async function handleDisconnect(botId: string) {
     try {
-      const supabase = getSupabaseBrowser();
-      const { data: sess } = await supabase.auth.getSession();
-      const token = sess.session?.access_token;
-      if (!token) return;
-      await fetch('/api/tenant/session', {
+      await fetchWithFreshAuth('/api/tenant/session', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ botId })
       });
       loadDashboard();
@@ -255,17 +314,66 @@ export default function CreatorAdminPage({
   if (authRequired) {
     return (
       <PortalShell compact>
-        <div className="frosted-ios-card rounded-[28px] p-7 text-center space-y-4">
-          <div className="w-12 h-12 mx-auto rounded-2xl frosted-mint-card flex items-center justify-center">
-            <Lock className="w-6 h-6 text-[#0b8d70]" />
+        <div className="frosted-ios-card rounded-[28px] p-6 sm:p-7 space-y-4">
+          <div className="text-center space-y-2">
+            <div className="w-12 h-12 mx-auto rounded-2xl frosted-mint-card flex items-center justify-center">
+              <Lock className="w-6 h-6 text-[#0b8d70]" />
+            </div>
+            <h1 className="text-xl font-black text-[#141d30]">@{slug} Studio Login</h1>
+            <p className="text-xs text-[#526582]">
+              Apne @{slug} bot ko manage karne ke liye sign in karein — aapka session auto-saved rahega.
+            </p>
           </div>
-          <h1 className="text-xl font-black text-[#141d30]">Creator Login Required</h1>
-          <p className="text-xs text-[#526582]">
-            Apne @{slug} bot ko manage karne ke liye email/password se sign in karein.
-          </p>
-          <Link href="/create" className="cta-liquid-btn inline-flex items-center justify-center h-11 px-6 rounded-2xl text-white font-bold text-sm">
-            Login / Account
-          </Link>
+
+          {loginError && (
+            <div className="frosted-blush-card rounded-2xl p-3 text-xs font-semibold text-[#9a2b37]">
+              {loginError}
+            </div>
+          )}
+
+          <form onSubmit={handleInlineSignIn} className="space-y-3">
+            <input
+              type="email"
+              required
+              value={loginEmail}
+              onChange={(e) => setLoginEmail(e.target.value)}
+              placeholder="you@gmail.com"
+              className="frosted-input w-full h-11 px-4 rounded-2xl text-sm font-medium placeholder:text-[#8ea0b8]"
+            />
+            <input
+              type="password"
+              required
+              value={loginPassword}
+              onChange={(e) => setLoginPassword(e.target.value)}
+              placeholder="Password"
+              className="frosted-input w-full h-11 px-4 rounded-2xl text-sm font-medium placeholder:text-[#8ea0b8]"
+            />
+            <button
+              type="submit"
+              disabled={loginSubmitting}
+              className="cta-liquid-btn w-full h-11 rounded-2xl text-white font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {loginSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+              <span>Sign In &amp; Stay Logged In</span>
+            </button>
+          </form>
+
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-2 text-xs">
+            <a
+              href={`/${slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="glass-control h-9 px-4 rounded-full font-bold text-[#141d30] inline-flex items-center gap-1.5"
+            >
+              <span>Pair Bot</span> <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+            <Link
+              href="/create"
+              className="glass-control h-9 px-4 rounded-full font-bold text-[#4c607e] inline-flex items-center"
+            >
+              Create Account
+            </Link>
+          </div>
         </div>
       </PortalShell>
     );
@@ -274,8 +382,16 @@ export default function CreatorAdminPage({
   if (!creator) {
     return (
       <PortalShell compact>
-        <div className="frosted-blush-card rounded-[24px] p-6 text-sm font-semibold text-[#9a2b37]">
-          {error || 'Dashboard inaccessible.'}
+        <div className="frosted-blush-card rounded-[24px] p-6 space-y-3 text-sm font-semibold text-[#9a2b37]">
+          <p>{error || 'Dashboard inaccessible.'}</p>
+          {loggedInSlug && loggedInSlug !== slug && (
+            <Link
+              href={`/admin${loggedInSlug}`}
+              className="cta-liquid-btn inline-flex items-center justify-center h-10 px-5 rounded-2xl text-white font-bold text-xs"
+            >
+              Open My Studio (@{loggedInSlug})
+            </Link>
+          )}
         </div>
       </PortalShell>
     );
@@ -316,21 +432,6 @@ export default function CreatorAdminPage({
               type="button"
               onClick={() => {
                 setSaveMsg('');
-                setActiveTab(activeTab === 'bot_settings' ? 'overview' : 'bot_settings');
-              }}
-              className={`h-10 px-4 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${
-                activeTab === 'bot_settings'
-                  ? 'frosted-seg-active text-[#226bff] shadow-sm'
-                  : 'glass-control text-[#141d30]'
-              }`}
-            >
-              {activeTab === 'bot_settings' ? <LayoutDashboard className="w-3.5 h-3.5" /> : <Settings className="w-3.5 h-3.5" />}
-              <span>{activeTab === 'bot_settings' ? 'Dashboard' : 'Bot Settings'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSaveMsg('');
                 setActiveTab(activeTab === 'web_settings' ? 'overview' : 'web_settings');
               }}
               className={`h-10 px-4 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${
@@ -340,7 +441,7 @@ export default function CreatorAdminPage({
               }`}
             >
               <Globe className="w-3.5 h-3.5" />
-              <span>{activeTab === 'web_settings' ? 'Dashboard' : 'Web Settings'}</span>
+              <span>{activeTab === 'web_settings' ? 'Back to Bots' : 'Web Settings'}</span>
             </button>
             <button onClick={loadDashboard} className="glass-control h-10 px-3.5 rounded-full text-xs font-bold text-[#141d30] inline-flex items-center gap-1.5 cursor-pointer">
               <RefreshCw className="w-3.5 h-3.5" /> Refresh
@@ -353,18 +454,27 @@ export default function CreatorAdminPage({
             >
               <span>Pair Site</span> <ExternalLink className="w-3.5 h-3.5" />
             </a>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              title="Sign Out"
+              className="glass-control h-10 px-3 rounded-full text-xs font-bold text-[#4c607e] hover:text-rose-600 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
           </div>
         </div>
 
-        {/* Clean 3-Tab Navigation: Bots, Bot Settings, and Web Settings */}
-        <div className="frosted-segmented p-1 rounded-full grid grid-cols-3 gap-1 max-w-xl">
+        {/* 2-Tab Navigation: Bots & Referrals + Bot Settings (Web Settings opens via header button) */}
+        <div className="frosted-segmented p-1 rounded-full grid grid-cols-2 gap-1 max-w-md">
           <button
             type="button"
             onClick={() => {
               setSaveMsg('');
               setActiveTab('overview');
             }}
-            className={`h-10 rounded-full text-[11px] sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
+            className={`h-10 rounded-full text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
               activeTab === 'overview' ? 'frosted-seg-active text-[#141d30]' : 'text-[#4c607e]'
             }`}
           >
@@ -377,25 +487,12 @@ export default function CreatorAdminPage({
               setSaveMsg('');
               setActiveTab('bot_settings');
             }}
-            className={`h-10 rounded-full text-[11px] sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
+            className={`h-10 rounded-full text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
               activeTab === 'bot_settings' ? 'frosted-seg-active text-[#226bff]' : 'text-[#4c607e]'
             }`}
           >
             <Settings className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">Bot Settings</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSaveMsg('');
-              setActiveTab('web_settings');
-            }}
-            className={`h-10 rounded-full text-[11px] sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-              activeTab === 'web_settings' ? 'frosted-seg-active text-[#0b8d70]' : 'text-[#4c607e]'
-            }`}
-          >
-            <Globe className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Web Settings</span>
           </button>
         </div>
 
@@ -438,41 +535,45 @@ export default function CreatorAdminPage({
               </div>
             </section>
 
-            {/* Quick Settings Shortcut Banner */}
+            {/* Quick Bot Settings Shortcut Banner */}
             <div className="frosted-ios-card rounded-[24px] p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-xs sm:text-sm font-extrabold text-[#141d30]">
-                  Bot ya Pair Website Customize Karna Hai?
+                  Bot Name, Number, Menu Pic ya Channel Link Change Karna Hai?
                 </p>
                 <p className="text-[11px] text-[#526582]">
-                  Bot Name, Number, Menu Pic, Channel ke liye <strong>Bot Settings</strong> aur Social Link / Wallpaper ke liye <strong>Web Settings</strong> open karein.
+                  Apne bot ki tamam settings <strong>Bot Settings</strong> tab me hain — Website Social Link aur Wallpaper upar <strong>Web Settings</strong> button se open hota hai.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('bot_settings')}
-                  className="cta-liquid-btn h-10 px-4 rounded-full text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Settings className="w-3.5 h-3.5" />
-                  <span>Bot Settings</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('web_settings')}
-                  className="glass-control h-10 px-4 rounded-full text-[#141d30] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Globe className="w-3.5 h-3.5 text-[#0b8d70]" />
-                  <span>Web Settings</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSaveMsg('');
+                  setActiveTab('bot_settings');
+                }}
+                className="cta-liquid-btn h-10 px-4 rounded-full text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>Bot Settings</span>
+              </button>
             </div>
 
             <div className="grid lg:grid-cols-2 gap-4 sm:gap-5 items-start">
               <section className="frosted-ios-card rounded-[28px] p-5 sm:p-6">
-                <h2 className="text-base font-extrabold text-[#141d30] mb-3">
-                  Hosted Bots ({creator.activePairs} / {isUnlimited ? '∞' : (creator.max_pairs ?? quotaSettings.freeMaxBots)})
-                </h2>
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <h2 className="text-base font-extrabold text-[#141d30]">
+                    Hosted Bots ({creator.activePairs} / {isUnlimited ? '∞' : (creator.max_pairs ?? quotaSettings.freeMaxBots)})
+                  </h2>
+                  <a
+                    href={`/${creator.username}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="glass-control h-8 px-3 rounded-full text-[11px] font-bold text-[#226bff] inline-flex items-center gap-1"
+                  >
+                    <span>+ Pair Bot</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
                 {bots.length === 0 ? (
                   <p className="text-xs text-[#5c708e]">Abhi koi WhatsApp number hosted nahi hai.</p>
                 ) : (
@@ -485,7 +586,17 @@ export default function CreatorAdminPage({
                             Status: <span className={b.status === 'connected' ? 'text-[#0b8d70] font-bold' : 'text-amber-600 font-semibold'}>{b.status}</span> · {b.worker_node_id || 'mini-1'}
                           </p>
                         </div>
-                        {b.status !== 'disconnected' && (
+                        {b.status === 'disconnected' ? (
+                          <a
+                            href={`/${creator.username}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="h-8 px-3 rounded-xl frosted-mint-card text-[#0b8d70] text-[11px] font-bold inline-flex items-center gap-1"
+                          >
+                            <span>Pair Again</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        ) : (
                           <button
                             type="button"
                             onClick={() => handleDisconnect(b.id)}
