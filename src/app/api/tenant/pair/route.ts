@@ -89,11 +89,12 @@ export async function POST(req: NextRequest) {
       const quotaSettings = await getPlatformQuotaConfig();
       const { isPro, isUnlimited, maxPairs: allowedPairs } = getEffectiveCreatorQuota(c, quotaSettings);
       if (!isUnlimited && allowedPairs <= 0) {
-        const remaining = Math.max(0, quotaSettings.proReferralsRequired - (c.verified_referrals_count || 0));
         return NextResponse.json({
           success: false,
-          code: 'PRO_REQUIRED',
-          error: `Is creator ke slots 0 hain ya account disabled hai. PRO unlock karne ke liye ${remaining} aur connected referrals chahiye.`
+          code: 'QUOTA_EXCEEDED',
+          slotsFull: true,
+          channelLink: c.channel_link || '',
+          error: `${c.bot_name || c.username} ke tamam bot slots filhal occupied hain. Naye slots khali hone par dobara check karein ya bot owner (${c.owner_name || c.username}) se rabta karein.`
         }, { status: 403 });
       }
 
@@ -102,14 +103,12 @@ export async function POST(req: NextRequest) {
       const alreadyOwnedSamePhone = activeList.some((b) => decryptPhone(b.phone_number) === phone);
 
       if (!alreadyOwnedSamePhone && !isUnlimited && activeList.length >= allowedPairs) {
-        const remaining = Math.max(0, quotaSettings.proReferralsRequired - (c.verified_referrals_count || 0));
-        const upgradeNote = !isPro
-          ? ` Free plan par ${quotaSettings.freeMaxBots} custom bot milta hai — purana disconnect karne ke liye /admin${c.username} kholein ya ${quotaSettings.proMaxBots} PRO bots ke liye ${remaining} aur referrals earn karein!`
-          : ' Naya number lagane ke liye admin panel se purana bot disconnect karein.';
         return NextResponse.json({
           success: false,
           code: 'QUOTA_EXCEEDED',
-          error: `Is creator ke ${allowedPairs}/${allowedPairs} bot slots abhi live connected hain.${upgradeNote}`
+          slotsFull: true,
+          channelLink: c.channel_link || '',
+          error: `${c.bot_name || c.username} ke tamam bot slots filhal occupied hain. Naye slots khali hone par dobara check karein ya bot owner (${c.owner_name || c.username}) se rabta karein.`
         }, { status: 403 });
       }
     }
