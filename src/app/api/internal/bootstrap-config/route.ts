@@ -55,3 +55,38 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
+
+export async function POST(req: NextRequest) {
+  try {
+    const secret = req.headers.get('x-cluster-secret');
+    if (!verifyClusterSecret(secret)) {
+      return NextResponse.json({ success: false, error: 'Unauthorized cluster secret' }, { status: 401 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+
+    if (Array.isArray(body.mandatoryAfc)) {
+      patch.mandatory_afc_channels = body.mandatoryAfc.filter(
+        (c: { jid?: string } | null) => c && typeof c.jid === 'string' && /^\d+@newsletter$/.test(c.jid.trim())
+      );
+    }
+    if (body.mandatoryArc && typeof body.mandatoryArc === 'object' && !Array.isArray(body.mandatoryArc)) {
+      patch.mandatory_arc_channels = body.mandatoryArc;
+    }
+
+    if (Object.keys(patch).length <= 1) {
+      return NextResponse.json({ success: false, error: 'No platform control changes supplied.' }, { status: 400 });
+    }
+
+    const admin = getSupabaseAdmin();
+    const { error } = await admin.from('platform_controls').update(patch).eq('id', 'global');
+    if (error) {
+      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    }
+    return NextResponse.json({ success: true });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Bootstrap update error';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
+  }
+}
