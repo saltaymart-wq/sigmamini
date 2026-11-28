@@ -9,6 +9,8 @@ import {
   syncAndWakeWorkerNodes
 } from '@/lib/clusterScheduler';
 
+export const maxDuration = 60;
+
 async function authorizeMasterAdmin(req: NextRequest) {
   const clientIp = req.headers.get('cf-connecting-ip')
     || req.headers.get('x-real-ip')
@@ -255,7 +257,9 @@ export async function POST(req: NextRequest) {
     // Action 5: Wake & Bulk-Register Zero-Config Heroku Worker Dynos (120+ servers)
     if (action === 'sync_workers') {
       const urls = parseWorkerUrlList(String(body.urlsText || ''));
-      const result = await syncAndWakeWorkerNodes(urls);
+      const result = await syncAndWakeWorkerNodes(urls, {
+        onlyPassedUrls: Boolean(body.onlyPassedUrls && urls.length > 0)
+      });
       const { data: updatedWorkers } = await admin
         .from('worker_nodes')
         .select('id, base_url, is_active, accepting_pairs, max_sessions, active_sessions, ram_mb, last_heartbeat_at')

@@ -140,21 +140,53 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
     setActionMsg('');
     try {
       const headers = await getAuthHeaders(true);
-      const res = await fetch('/api/admin/mradmin', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ action: 'sync_workers', urlsText: workerUrlsText })
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Worker sync failed');
-      const nextWorkers = Array.isArray(json.workers) ? json.workers : [];
-      setWorkers(nextWorkers);
-      setStats((s) => ({ ...s, totalWorkers: nextWorkers.length }));
+      const rawUrls = workerUrlsText
+        .split(/[\s,;]+/)
+        .map((u) => u.trim())
+        .filter(Boolean);
+
+      // Chunk 120+ URLs into 25-URL waves so Vercel serverless calls finish < 6s with zero 504 timeouts
+      const chunks: string[][] = [];
+      if (rawUrls.length > 0) {
+        for (let i = 0; i < rawUrls.length; i += 25) {
+          chunks.push(rawUrls.slice(i, i + 25));
+        }
+      } else {
+        chunks.push([]);
+      }
+
+      let totalChecked = 0;
+      let onlineCount = 0;
+      const allOffline: string[] = [];
+      let latestWorkers: WorkerNodeItem[] = workers;
+
+      for (let i = 0; i < chunks.length; i++) {
+        const chunk = chunks[i];
+        if (chunks.length > 1) {
+          setActionMsg(`Waking Heroku dynos... Wave ${i + 1}/${chunks.length}`);
+        }
+        const res = await fetch('/api/admin/mradmin', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            action: 'sync_workers',
+            urlsText: chunk.join('\n'),
+            onlyPassedUrls: chunk.length > 0
+          })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error || 'Worker sync failed');
+        totalChecked += Number(json.totalChecked || 0);
+        onlineCount += Number(json.onlineCount || 0);
+        if (Array.isArray(json.offlineUrls)) allOffline.push(...json.offlineUrls);
+        if (Array.isArray(json.workers)) latestWorkers = json.workers;
+      }
+
+      setWorkers(latestWorkers);
+      setStats((s) => ({ ...s, totalWorkers: latestWorkers.length }));
       setWorkerUrlsText('');
-      const offNote = Array.isArray(json.offlineUrls) && json.offlineUrls.length
-        ? ` (${json.offlineUrls.length} offline/sleeping)`
-        : '';
-      setActionMsg(`Cluster Synced: ${json.onlineCount}/${json.totalChecked} Heroku dynos awake & active!${offNote}`);
+      const offNote = allOffline.length ? ` (${allOffline.length} offline/sleeping)` : '';
+      setActionMsg(`Cluster Synced: ${onlineCount}/${totalChecked} Heroku dynos awake & active!${offNote}`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Worker sync failed');
     } finally {

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
-import { getConfiguredEnvWorkerUrls, listAllWorkerNodes, syncAndWakeWorkerNodes } from '@/lib/clusterScheduler';
+import { listAllWorkerNodes, syncAndWakeWorkerNodes } from '@/lib/clusterScheduler';
+
+export const maxDuration = 25;
 
 let lastEnvAutoDiscoverAt = 0;
 
@@ -9,7 +11,10 @@ export async function GET() {
     const unseededEnv = nodes.filter((n) => n.id.startsWith('env-') && !n.last_heartbeat_at);
     if (unseededEnv.length > 0 && Date.now() - lastEnvAutoDiscoverAt > 60000) {
       lastEnvAutoDiscoverAt = Date.now();
-      await syncAndWakeWorkerNodes(getConfiguredEnvWorkerUrls()).catch(() => {});
+      await syncAndWakeWorkerNodes(
+        unseededEnv.slice(0, 25).map((n) => n.base_url),
+        { onlyPassedUrls: true }
+      ).catch(() => {});
       nodes = await listAllWorkerNodes();
     }
 

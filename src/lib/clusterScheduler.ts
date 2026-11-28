@@ -71,7 +71,10 @@ export function deriveUniqueWorkerIdForUrl(baseUrl: string, reportedWorkerId?: u
  * - Triggers their incoming Host-header auto-identity & 24/7 keepalive
  * - Upserts their live slot/RAM metrics into Supabase `worker_nodes`
  */
-export async function syncAndWakeWorkerNodes(extraUrls: string[] = []): Promise<{
+export async function syncAndWakeWorkerNodes(
+  extraUrls: string[] = [],
+  options: { onlyPassedUrls?: boolean } = {}
+): Promise<{
   totalChecked: number;
   onlineCount: number;
   offlineUrls: string[];
@@ -91,10 +94,11 @@ export async function syncAndWakeWorkerNodes(extraUrls: string[] = []): Promise<
     if (cleanUrl) {
       existingIdByUrl.set(cleanUrl, String(r.id));
       existingUrlById.set(String(r.id), cleanUrl);
-      if (isSafeHttpUrl(cleanUrl)) urlSet.add(cleanUrl);
+      if (!options.onlyPassedUrls && isSafeHttpUrl(cleanUrl)) urlSet.add(cleanUrl);
     }
   }
-  for (const u of [...getConfiguredEnvWorkerUrls(), ...extraUrls]) {
+  const sourceUrls = options.onlyPassedUrls ? extraUrls : [...getConfiguredEnvWorkerUrls(), ...extraUrls];
+  for (const u of sourceUrls) {
     const clean = String(u || '').trim().replace(/\/+$/, '');
     if (isSafeHttpUrl(clean)) urlSet.add(clean);
   }
