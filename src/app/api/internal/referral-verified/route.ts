@@ -30,10 +30,23 @@ export async function POST(req: NextRequest) {
     const phoneHmac = computePhoneHmac(phone);
     const lookupPhones = getPhoneLookupValues(phone);
 
+    // Resolve workerNodeId safely against worker_nodes FK (prevents silent upsert rejection)
+    let resolvedWorkerNodeId: string | null = null;
+    if (workerNodeId) {
+      const candidateId = workerNodeId === 'sigmaminibot-8fdafb0f00ef' ? 'mini-1' : workerNodeId;
+      const { data: nodeMatch } = await admin
+        .from('worker_nodes')
+        .select('id')
+        .in('id', workerNodeId === candidateId ? [candidateId] : [workerNodeId, candidateId])
+        .limit(1)
+        .maybeSingle();
+      resolvedWorkerNodeId = nodeMatch?.id || null;
+    }
+
     // Mark session live connected in bot_instances (supports encrypted & legacy plaintext rows)
     const { data: existingInstance } = await admin
       .from('bot_instances')
-      .select('id, phone_number, pending_referral, creator_id')
+      .select('id, phone_number, pending_referral, creator_id, worker_node_id')
       .in('phone_number', lookupPhones)
       .maybeSingle();
 
@@ -49,7 +62,7 @@ export async function POST(req: NextRequest) {
       phone_number: encPhone,
       phone_hmac: phoneHmac,
       creator_id: body.creatorId || existingInstance?.creator_id || null,
-      worker_node_id: workerNodeId,
+      worker_node_id: resolvedWorkerNodeId || existingInstance?.worker_node_id || null,
       status: 'connected',
       last_connected_at: new Date().toISOString(),
       updated_at: new Date().toISOString()

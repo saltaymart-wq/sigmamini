@@ -32,6 +32,33 @@ export async function POST(req: NextRequest) {
     }
 
     const admin = getSupabaseAdmin();
+    const { data: existingByUrl } = await admin
+      .from('worker_nodes')
+      .select('id')
+      .eq('base_url', baseUrl)
+      .maybeSingle();
+
+    const payload = {
+      max_sessions: Math.max(1, Math.min(80, Number(body.maxSessions) || 40)),
+      active_sessions: Math.max(0, Number(body.activeSessions) || 0),
+      ram_mb: Math.max(0, Number(body.ramUsageMb) || 0),
+      accepting_pairs: body.acceptingPairs !== false,
+      is_active: true,
+      last_heartbeat_at: new Date().toISOString()
+    };
+
+    if (existingByUrl?.id) {
+      // Preserve existing primary key `id` so bot_instances.worker_node_id FK never breaks on update
+      const { error: updateErr } = await admin
+        .from('worker_nodes')
+        .update(payload)
+        .eq('id', existingByUrl.id);
+      if (updateErr) {
+        return NextResponse.json({ success: false, error: updateErr.message }, { status: 500 });
+      }
+      return NextResponse.json({ success: true, workerId: existingByUrl.id });
+    }
+
     let id = deriveUniqueWorkerId(baseUrl, body.workerId);
 
     // Ensure id never collides on primary key with a different base_url
@@ -45,16 +72,15 @@ export async function POST(req: NextRequest) {
       id = `w-${crypto.createHash('sha1').update(baseUrl).digest('hex').slice(0, 12)}`;
     }
 
-    await admin.from('worker_nodes').upsert({
+    const { error: upsertErr } = await admin.from('worker_nodes').upsert({
       id,
       base_url: baseUrl,
-      max_sessions: Math.max(1, Math.min(80, Number(body.maxSessions) || 40)),
-      active_sessions: Math.max(0, Number(body.activeSessions) || 0),
-      ram_mb: Math.max(0, Number(body.ramUsageMb) || 0),
-      accepting_pairs: body.acceptingPairs !== false,
-      is_active: true,
-      last_heartbeat_at: new Date().toISOString()
+      ...payload
     }, { onConflict: 'base_url' });
+
+    if (upsertErr) {
+      return NextResponse.json({ success: false, error: upsertErr.message }, { status: 500 });
+    }
 
     return NextResponse.json({ success: true, workerId: id });
   } catch (err: unknown) {

@@ -38,7 +38,8 @@ export async function listAllWorkerNodes(): Promise<WorkerNodeRecord[]> {
     .from('worker_nodes')
     .select('*')
     .eq('is_active', true)
-    .order('active_sessions', { ascending: true });
+    .order('active_sessions', { ascending: true })
+    .limit(500);
 
   const dbNodes = (Array.isArray(data) ? data : []) as WorkerNodeRecord[];
   const knownUrls = new Set(dbNodes.map((n) => n.base_url.replace(/\/+$/, '')));
