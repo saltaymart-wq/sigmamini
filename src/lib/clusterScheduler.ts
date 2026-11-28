@@ -402,23 +402,28 @@ export interface ReconciledBotRow {
 /**
  * Reconciles bot_instances with live worker sockets so disconnected WhatsApp bots
  * automatically release creator slots for instant re-pairing.
- * Pass `{ noStore: false }` when invoked from ISR/static pages so Next.js 15
- * does not throw `app-static-to-dynamic-error` (`revalidate: 0 fetch`).
+ * Pass `{ probeWorkers: false, noStore: false }` from public SSR/ISR pages
+ * so page renders stay pure DB reads without external POST worker calls.
  */
 export async function reconcileCreatorBotInstances(
   creatorId: string,
-  options: { noStore?: boolean } = {}
+  options: { noStore?: boolean; probeWorkers?: boolean } = {}
 ): Promise<ReconciledBotRow[]> {
   const noStore = options.noStore !== false;
+  const probeWorkers = options.probeWorkers !== false;
   const admin = getSupabaseAdmin();
 
-  const stalePairingCutoff = new Date(Date.now() - 75 * 1000).toISOString();
-  await admin
-    .from('bot_instances')
-    .delete()
-    .eq('creator_id', creatorId)
-    .eq('status', 'pairing')
-    .lt('updated_at', stalePairingCutoff);
+  const staleCutoffMs = Date.now() - 75 * 1000;
+  const stalePairingCutoff = new Date(staleCutoffMs).toISOString();
+
+  if (probeWorkers) {
+    await admin
+      .from('bot_instances')
+      .delete()
+      .eq('creator_id', creatorId)
+      .eq('status', 'pairing')
+      .lt('updated_at', stalePairingCutoff);
+  }
 
   const { data: rows } = await admin
     .from('bot_instances')
@@ -426,7 +431,11 @@ export async function reconcileCreatorBotInstances(
     .eq('creator_id', creatorId)
     .in('status', ['pairing', 'connected']);
 
-  const bots = (rows || []) as ReconciledBotRow[];
+  const bots = ((rows || []) as ReconciledBotRow[]).filter(
+    (b) => b.status !== 'pairing' || new Date(b.updated_at).getTime() >= staleCutoffMs
+  );
+  if (!probeWorkers) return bots;
+
   const secret = getEffectiveClusterSecret();
   if (!bots.length || !secret) return bots;
 

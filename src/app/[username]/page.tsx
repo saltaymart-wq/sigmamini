@@ -9,13 +9,8 @@ import { normalizeUsername, RESERVED_SLUGS, sanitizeExternalHttpUrl } from '@/li
 import { ExternalLink, Crown, Sparkles, UserCheck } from 'lucide-react';
 import { FaFacebook, FaTiktok, FaInstagram, FaYoutube, FaGlobe, FaWhatsapp } from 'react-icons/fa6';
 
-// Pure Edge CDN ISR Caching (zero SSR/Fluid compute per visitor): Revalidate every 60s
+// Edge CDN Caching: Revalidate every 60s without static-to-dynamic SSR bailouts
 export const revalidate = 60;
-export const dynamicParams = true;
-
-export async function generateStaticParams() {
-  return [];
-}
 
 function resolveSocialBadge(link: string, rawPlatform?: string, customLabel?: string) {
   const p = String(rawPlatform || '').trim().toLowerCase();
@@ -97,7 +92,7 @@ const loadPublicCreator = cache(async function loadPublicCreator(rawSlug: string
   if (!creator || creator.is_suspended) return null;
 
   const [liveBots, quotaSettings] = await Promise.all([
-    reconcileCreatorBotInstances(creator.id, { noStore: false }),
+    reconcileCreatorBotInstances(creator.id, { noStore: false, probeWorkers: false }),
     getPlatformQuotaConfig()
   ]);
   const { isPro, isUnlimited, maxPairs } = getEffectiveCreatorQuota(creator, quotaSettings);
