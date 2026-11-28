@@ -141,8 +141,6 @@ export default async function CreatorPairPage({
   const isUnlimited = Boolean(creator.is_unlimited || creator.max_pairs >= UNLIMITED_MAX_PAIRS);
   const maxPairs = isUnlimited ? UNLIMITED_MAX_PAIRS : Math.max(0, Number(creator.max_pairs ?? creator.quotaSettings.freeMaxBots));
   const slotsLeft = isUnlimited ? 999 : Math.max(0, maxPairs - creator.activePairs);
-  const proReqRefs = creator.quotaSettings.proReferralsRequired;
-  const proMaxBots = creator.quotaSettings.proMaxBots;
   const safeSocialLink = sanitizeExternalHttpUrl(creator.social_link);
   const safeChannelLink = sanitizeExternalHttpUrl(creator.channel_link);
   const safeWallpaperUrl = sanitizeExternalHttpUrl(creator.wallpaper_url);
@@ -198,10 +196,10 @@ export default async function CreatorPairPage({
               <p className="text-[11px] font-semibold text-[#5c708e]">Active Slots</p>
             </div>
             <div className="glass-subpanel rounded-2xl p-3">
-              <p className="text-lg font-black text-[#0b8d70] tabular-nums">
-                {isUnlimited ? '∞' : `${creator.verified_referrals_count} / ${proReqRefs}`}
+              <p className={`text-lg font-black tabular-nums ${slotsLeft > 0 ? 'text-[#0b8d70]' : 'text-rose-500'}`}>
+                {isUnlimited ? '∞' : slotsLeft}
               </p>
-              <p className="text-[11px] font-semibold text-[#5c708e]">PRO Progress</p>
+              <p className="text-[11px] font-semibold text-[#5c708e]">Available Slots</p>
             </div>
           </div>
 
@@ -246,32 +244,31 @@ export default async function CreatorPairPage({
               botTitle={creator.bot_name}
             />
           ) : (
-            <div className="space-y-3.5">
-              <div className="frosted-blush-card rounded-2xl px-4 py-3 text-xs font-semibold text-[#6e3a42] space-y-2.5">
-                <p>
-                  {isPro
-                    ? `${creator.bot_name} ke tamam ${maxPairs}/${maxPairs} PRO slots abhi connected hain.`
-                    : `@${creator.username} ka ${maxPairs}/${maxPairs} Free quota abhi active hai — ${proMaxBots} PRO bots unlock karne ke liye ${Math.max(0, proReqRefs - creator.verified_referrals_count)} aur friends mrsaqib.me/bot par connect karein (ya neeche Default SIGMA MD se pair karein).`}
+            <div className="frosted-blush-card rounded-[28px] p-6 text-center space-y-3.5 border border-rose-300/30 shadow-sm">
+              <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-600 flex items-center justify-center mx-auto text-xl font-black">
+                ⚠️
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-black text-[#141d30]">
+                  Tamam Slots Abhi Full Hain
+                </h3>
+                <p className="text-xs text-[#526582] leading-relaxed max-w-sm mx-auto">
+                  {creator.bot_name} ke tamam bot slots filhal occupied hain. Naye slots khali hone par dobara check karein ya bot owner ({creator.owner_name}) se rabta karein.
                 </p>
-                {!isPro && (
+              </div>
+              {safeChannelLink && (
+                <div className="pt-1">
                   <a
-                    href={`https://mrsaqib.me/bot?ref=${creator.username}`}
+                    href={safeChannelLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full cta-liquid-btn text-white text-xs font-extrabold"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full frosted-mint-card text-[#0b8d70] hover:brightness-98 text-xs font-bold transition active:scale-98 shadow-sm"
                   >
-                    <span>Refer via mrsaqib.me/bot</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
+                    <FaWhatsapp className="w-3.5 h-3.5 text-[#25d366]" />
+                    <span>Official Channel Join Karein</span>
+                    <ExternalLink className="w-3 h-3 text-[#0b8d70]" />
                   </a>
-                )}
-              </div>
-              {!isPro && (
-                <PairWidget
-                  mode="pool"
-                  username={creator.username}
-                  botTitle={`${creator.bot_name} · Referral Pool`}
-                  refCode={creator.username}
-                />
+                </div>
               )}
             </div>
           )}
