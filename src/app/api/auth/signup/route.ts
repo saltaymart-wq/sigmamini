@@ -10,6 +10,7 @@ import {
 } from '@/lib/security';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { encryptPhone, computePhoneHmac } from '@/lib/cryptoPhone';
+import { getPlatformQuotaConfig } from '@/lib/clusterScheduler';
 
 export async function POST(req: NextRequest) {
   try {
@@ -17,7 +18,7 @@ export async function POST(req: NextRequest) {
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
     const username = normalizeUsername(body.username);
-    const botName = String(body.botName || 'SIGMA MD').trim().slice(0, 48) || 'SIGMA MD';
+    const botName = String(body.botName || `${(username || 'BOT').toUpperCase()} BOT`).trim().slice(0, 48) || 'BOT';
     const ownerName = String(body.ownerName || 'Bot Owner').trim().slice(0, 48) || 'Bot Owner';
     const ownerNumber = normalizePhone(body.ownerNumber);
     const menuPicUrl = sanitizeMenuPicUrl(body.menuPicUrl);
@@ -141,6 +142,8 @@ export async function POST(req: NextRequest) {
     const phoneHmac = computePhoneHmac(ownerNumber);
     const encryptedOwner = encryptPhone(ownerNumber);
 
+    const quotaSettings = await getPlatformQuotaConfig();
+
     const creatorPayload: Record<string, unknown> = {
       id: createdAuth.user.id,
       username,
@@ -154,7 +157,8 @@ export async function POST(req: NextRequest) {
       channel_jid: chJid || '',
       channel_name: botName,
       plan: 'free',
-      max_pairs: 1,
+      max_pairs: quotaSettings.freeMaxBots,
+      is_unlimited: false,
       verified_referrals_count: 0,
       referred_by: validReferrer,
       registration_ip: clientIp,

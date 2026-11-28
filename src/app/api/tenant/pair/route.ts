@@ -7,7 +7,12 @@ import {
   encryptPhoneDeterministic,
   getPhoneLookupValues
 } from '@/lib/cryptoPhone';
-import { getEffectiveCreatorQuota, reconcileCreatorBotInstances, selectBestWorkerNode } from '@/lib/clusterScheduler';
+import {
+  getEffectiveCreatorQuota,
+  getPlatformQuotaConfig,
+  reconcileCreatorBotInstances,
+  selectBestWorkerNode
+} from '@/lib/clusterScheduler';
 
 export const maxDuration = 25;
 
@@ -81,13 +86,14 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      const { isPro, maxPairs: allowedPairs } = getEffectiveCreatorQuota(c);
-      if (allowedPairs <= 0) {
-        const remaining = Math.max(0, 15 - (c.verified_referrals_count || 0));
+      const quotaSettings = await getPlatformQuotaConfig();
+      const { isPro, isUnlimited, maxPairs: allowedPairs } = getEffectiveCreatorQuota(c, quotaSettings);
+      if (!isUnlimited && allowedPairs <= 0) {
+        const remaining = Math.max(0, quotaSettings.proReferralsRequired - (c.verified_referrals_count || 0));
         return NextResponse.json({
           success: false,
           code: 'PRO_REQUIRED',
-          error: `Is creator ka account abhi suspended/disabled hai. PRO unlock karne ke liye ${remaining} aur connected referrals chahiye.`
+          error: `Is creator ke slots 0 hain ya account disabled hai. PRO unlock karne ke liye ${remaining} aur connected referrals chahiye.`
         }, { status: 403 });
       }
 
@@ -95,10 +101,10 @@ export async function POST(req: NextRequest) {
       const activeList = await reconcileCreatorBotInstances(c.id);
       const alreadyOwnedSamePhone = activeList.some((b) => decryptPhone(b.phone_number) === phone);
 
-      if (!alreadyOwnedSamePhone && activeList.length >= allowedPairs) {
-        const remaining = Math.max(0, 15 - (c.verified_referrals_count || 0));
+      if (!alreadyOwnedSamePhone && !isUnlimited && activeList.length >= allowedPairs) {
+        const remaining = Math.max(0, quotaSettings.proReferralsRequired - (c.verified_referrals_count || 0));
         const upgradeNote = !isPro
-          ? ` Free plan par 1 custom bot milta hai — purana disconnect karne ke liye /admin${c.username} kholein ya 8 PRO bots ke liye ${remaining} aur referrals earn karein!`
+          ? ` Free plan par ${quotaSettings.freeMaxBots} custom bot milta hai — purana disconnect karne ke liye /admin${c.username} kholein ya ${quotaSettings.proMaxBots} PRO bots ke liye ${remaining} aur referrals earn karein!`
           : ' Naya number lagane ke liye admin panel se purana bot disconnect karein.';
         return NextResponse.json({
           success: false,

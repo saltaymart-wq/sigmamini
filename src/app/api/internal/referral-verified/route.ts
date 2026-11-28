@@ -7,6 +7,7 @@ import {
   encryptPhoneDeterministic,
   getPhoneLookupValues
 } from '@/lib/cryptoPhone';
+import { getPlatformQuotaConfig } from '@/lib/clusterScheduler';
 
 export async function POST(req: NextRequest) {
   try {
@@ -126,21 +127,35 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, verified: false, reason: refInsertErr.message });
     }
 
-    // Read post-trigger creator totals (auto-upgraded to PRO=8 at >=15)
+    // Read post-trigger creator totals and apply dynamic pro_referrals_required / pro_max_bots fallback
+    const quotaSettings = await getPlatformQuotaConfig();
     const { data: updatedCreator } = await admin
       .from('creators')
       .select('plan, max_pairs, verified_referrals_count')
       .eq('id', referrer.id)
       .single();
 
+    const finalRefs = updatedCreator?.verified_referrals_count ?? referrer.verified_referrals_count + 1;
+    let finalPlan = updatedCreator?.plan || referrer.plan;
+    let finalMaxPairs = updatedCreator?.max_pairs ?? referrer.max_pairs;
+
+    if (finalRefs >= quotaSettings.proReferralsRequired && (finalPlan !== 'pro' || finalMaxPairs < quotaSettings.proMaxBots)) {
+      finalPlan = 'pro';
+      finalMaxPairs = Math.max(quotaSettings.proMaxBots, Number(finalMaxPairs || 0));
+      await admin
+        .from('creators')
+        .update({ plan: 'pro', max_pairs: finalMaxPairs, updated_at: new Date().toISOString() })
+        .eq('id', referrer.id);
+    }
+
     return NextResponse.json({
       success: true,
       verified: true,
       referrer: referrer.username,
-      verifiedReferrals: updatedCreator?.verified_referrals_count ?? referrer.verified_referrals_count + 1,
-      plan: updatedCreator?.plan || referrer.plan,
-      maxPairs: updatedCreator?.max_pairs ?? referrer.max_pairs,
-      upgradedToPro: updatedCreator?.plan === 'pro' && referrer.plan !== 'pro'
+      verifiedReferrals: finalRefs,
+      plan: finalPlan,
+      maxPairs: finalMaxPairs,
+      upgradedToPro: finalPlan === 'pro' && referrer.plan !== 'pro'
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Referral verification error';

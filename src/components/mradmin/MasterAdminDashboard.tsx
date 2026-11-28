@@ -19,7 +19,10 @@ import {
   LogOut,
   Phone,
   Server,
-  Zap
+  Zap,
+  Infinity as InfinityIcon,
+  Save,
+  MinusCircle
 } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabaseClients';
 
@@ -32,6 +35,7 @@ export interface CreatorItem {
   owner_number: string;
   plan: string;
   max_pairs: number;
+  is_unlimited?: boolean;
   verified_referrals_count: number;
   referred_by: string | null;
   is_suspended: boolean;
@@ -44,6 +48,7 @@ export interface StatsData {
   totalCreators: number;
   freeCreators: number;
   proCreators: number;
+  unlimitedCreators?: number;
   bannedCreators: number;
   totalActiveBots: number;
   totalReferrals: number;
@@ -82,12 +87,18 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
   });
 
   const [oneAccountPerIp, setOneAccountPerIp] = useState(true);
+  const [freeMaxBotsInput, setFreeMaxBotsInput] = useState<number>(1);
+  const [proMaxBotsInput, setProMaxBotsInput] = useState<number>(8);
+  const [proRefsRequiredInput, setProRefsRequiredInput] = useState<number>(15);
+  const [applyQuotaToExisting, setApplyQuotaToExisting] = useState<boolean>(true);
+  const [savingQuotas, setSavingQuotas] = useState(false);
+
   const [creators, setCreators] = useState<CreatorItem[]>([]);
   const [workers, setWorkers] = useState<WorkerNodeItem[]>([]);
   const [workerUrlsText, setWorkerUrlsText] = useState('');
   const [syncingWorkers, setSyncingWorkers] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [tabFilter, setTabFilter] = useState<'all' | 'free' | 'pro' | 'banned'>('all');
+  const [tabFilter, setTabFilter] = useState<'all' | 'free' | 'pro' | 'unlimited' | 'banned'>('all');
 
   const getAuthHeaders = useCallback(async (includeJson = false) => {
     const headers: Record<string, string> = {};
@@ -121,6 +132,11 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
 
       setStats(json.stats);
       setOneAccountPerIp(json.settings?.oneAccountPerIp !== false);
+      if (json.settings) {
+        setFreeMaxBotsInput(Number(json.settings.freeMaxBots ?? 1));
+        setProMaxBotsInput(Number(json.settings.proMaxBots ?? 8));
+        setProRefsRequiredInput(Number(json.settings.proReferralsRequired ?? 15));
+      }
       setWorkers(Array.isArray(json.workers) ? json.workers : []);
       setCreators(json.creators || []);
     } catch (err: unknown) {
@@ -235,22 +251,121 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
     }
   }
 
-  async function handleSetPlan(creatorId: string, plan: 'free' | 'pro') {
-    setLoading(true);
+  async function handleSaveQuotaSettings(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingQuotas(true);
+    setError('');
+    setActionMsg('');
     try {
-      const maxPairs = plan === 'pro' ? 8 : 1;
       const headers = await getAuthHeaders(true);
       const res = await fetch('/api/admin/mradmin', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ action: 'set_plan', creatorId, plan, maxPairs })
+        body: JSON.stringify({
+          action: 'update_quota_settings',
+          freeMaxBots: freeMaxBotsInput,
+          proMaxBots: proMaxBotsInput,
+          proReferralsRequired: proRefsRequiredInput,
+          applyToExisting: applyQuotaToExisting
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Quota settings save failed');
+      setActionMsg(
+        `Platform Quotas Updated: Free = ${freeMaxBotsInput} Bots, PRO = ${proMaxBotsInput} Bots, Referrals Required = ${proRefsRequiredInput}!`
+      );
+      fetchDashboard();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Quota save failed');
+    } finally {
+      setSavingQuotas(false);
+    }
+  }
+
+  async function handleSetPlan(
+    creatorId: string,
+    mode: 'free' | 'pro' | 'unlimited' | 'custom',
+    customMaxPairs?: number
+  ) {
+    setLoading(true);
+    try {
+      const targetMaxPairs =
+        mode === 'unlimited'
+          ? 9999
+          : mode === 'pro'
+          ? proMaxBotsInput
+          : mode === 'custom'
+          ? Math.max(0, Number(customMaxPairs ?? 1))
+          : freeMaxBotsInput;
+
+      const headers = await getAuthHeaders(true);
+      const res = await fetch('/api/admin/mradmin', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          action: 'set_plan',
+          creatorId,
+          mode,
+          plan: mode === 'free' ? 'free' : 'pro',
+          maxPairs: targetMaxPairs
+        })
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Plan change failed');
-      setActionMsg(`Plan updated to ${plan.toUpperCase()} (${maxPairs} Slots)!`);
+      setActionMsg(
+        mode === 'unlimited'
+          ? 'User upgraded to UNLIMITED (∞) Bot Slots!'
+          : `Quota updated to ${String(json.plan).toUpperCase()} (${json.max_pairs} Slots)!`
+      );
       fetchDashboard();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Plan change failed');
+      setLoading(false);
+    }
+  }
+
+  async function handleCustomSlots(creatorId: string, currentMax: number, username: string) {
+    const raw = window.prompt(
+      `@${username} ke liye custom bot slots likhein (e.g. 2, 3, 6, 10 ya 9999 = Unlimited):`,
+      String(currentMax)
+    );
+    if (raw === null) return;
+    const parsed = Math.floor(Number(raw.trim()));
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      setError('Valid positive number darj karein (e.g. 2, 3, 6, 10).');
+      return;
+    }
+    await handleSetPlan(creatorId, parsed >= 9999 ? 'unlimited' : 'custom', parsed);
+  }
+
+  async function handleAdjustReferrals(
+    creatorId: string,
+    mode: 'deduct' | 'reset' | 'set',
+    amountOrCount: number
+  ) {
+    setLoading(true);
+    try {
+      const headers = await getAuthHeaders(true);
+      const res = await fetch('/api/admin/mradmin', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          action: 'adjust_referrals',
+          creatorId,
+          mode,
+          amount: amountOrCount,
+          count: amountOrCount,
+          demoteIfBelow: true
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Referral update failed');
+      setActionMsg(
+        `Referrals updated: ${json.verified_referrals_count} (Plan: ${String(json.plan).toUpperCase()}, Slots: ${json.max_pairs >= 9999 ? '∞' : json.max_pairs})`
+      );
+      fetchDashboard();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Referral update failed');
       setLoading(false);
     }
   }
@@ -279,8 +394,10 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
 
   // Filter creators by tab & search query
   const filteredCreators = creators.filter((c) => {
-    if (tabFilter === 'free' && c.plan !== 'free') return false;
-    if (tabFilter === 'pro' && c.plan !== 'pro') return false;
+    const isUnlim = Boolean(c.is_unlimited || (c.max_pairs || 0) >= 9999);
+    if (tabFilter === 'free' && (c.plan !== 'free' || isUnlim)) return false;
+    if (tabFilter === 'pro' && (c.plan !== 'pro' || isUnlim)) return false;
+    if (tabFilter === 'unlimited' && !isUnlim) return false;
     if (tabFilter === 'banned' && !c.is_suspended) return false;
 
     if (searchQuery.trim()) {
@@ -417,6 +534,91 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
         </div>
       </div>
 
+      {/* Platform Global Quota & Referral Rules Control */}
+      <form onSubmit={handleSaveQuotaSettings} className="frosted-ios-card rounded-[28px] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl frosted-mint-card text-[#226bff] flex items-center justify-center">
+              <Sliders className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-extrabold text-[#141d30]">
+                Plan Limits &amp; Referral Quota Control
+              </h2>
+              <p className="text-xs text-[#5c708e]">
+                Set karein ke Free users kitne bots host karein (e.g. 2, 3, 6, 10), PRO par kitne bots hon aur PRO unlock ke liye kitne referrals chahiye.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingQuotas}
+            className="cta-liquid-btn h-9 px-4 rounded-xl font-bold text-xs text-white inline-flex items-center gap-1.5 cursor-pointer shadow-md active:scale-95 transition"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>{savingQuotas ? 'Saving...' : 'Save Quota Rules'}</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="glass-subpanel rounded-2xl p-3">
+            <label className="block text-[11px] font-extrabold text-[#3d506b] mb-1">
+              Free Plan Max Bots
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={500}
+              value={freeMaxBotsInput}
+              onChange={(e) => setFreeMaxBotsInput(Math.max(0, Number(e.target.value || 0)))}
+              className="frosted-input w-full h-10 px-3 rounded-xl font-mono text-sm font-black text-[#141d30]"
+            />
+            <p className="text-[10px] text-[#5c708e] mt-1">Default: 1 (2, 3, 6, 10 etc. rakh sakte hain)</p>
+          </div>
+
+          <div className="glass-subpanel rounded-2xl p-3">
+            <label className="block text-[11px] font-extrabold text-[#3d506b] mb-1">
+              PRO Plan Max Bots
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={500}
+              value={proMaxBotsInput}
+              onChange={(e) => setProMaxBotsInput(Math.max(1, Number(e.target.value || 1)))}
+              className="frosted-input w-full h-10 px-3 rounded-xl font-mono text-sm font-black text-[#0b8d70]"
+            />
+            <p className="text-[10px] text-[#5c708e] mt-1">PRO unlock hone par kitne bot slots milein</p>
+          </div>
+
+          <div className="glass-subpanel rounded-2xl p-3">
+            <label className="block text-[11px] font-extrabold text-[#3d506b] mb-1">
+              Referrals Required for PRO
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={500}
+              value={proRefsRequiredInput}
+              onChange={(e) => setProRefsRequiredInput(Math.max(1, Number(e.target.value || 1)))}
+              className="frosted-input w-full h-10 px-3 rounded-xl font-mono text-sm font-black text-[#226bff]"
+            />
+            <p className="text-[10px] text-[#5c708e] mt-1">Kitne connected referrals par PRO unlock ho</p>
+          </div>
+        </div>
+
+        <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#3d506b] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={applyQuotaToExisting}
+            onChange={(e) => setApplyQuotaToExisting(e.target.checked)}
+            className="w-4 h-4 rounded accent-[#226bff]"
+          />
+          <span>Existing Free aur PRO accounts par bhi ye nayi limit turant apply karein (Unlimited users par asar nahi hoga)</span>
+        </label>
+      </form>
+
       {/* Zero-Config Worker Cluster (120+ Dynos Auto-Wake & Bulk Registration) */}
       <div className="frosted-ios-card rounded-[28px] p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -479,8 +681,8 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
           </h2>
 
           {/* Filter Tabs */}
-          <div className="flex items-center gap-1.5 p-1 rounded-2xl glass-subpanel text-xs font-bold">
-            {(['all', 'free', 'pro', 'banned'] as const).map((tab) => (
+          <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-2xl glass-subpanel text-xs font-bold">
+            {(['all', 'free', 'pro', 'unlimited', 'banned'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
@@ -559,25 +761,66 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
                     </td>
 
                     <td className="py-3 px-3.5">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black text-[10px] uppercase ${
-                          c.plan === 'pro'
-                            ? 'frosted-mint-card text-[#0b8d70] border border-[#0ec89c]/40'
-                            : 'frosted-seg-active text-[#226bff]'
-                        }`}
-                      >
-                        {c.plan === 'pro' && <Crown className="w-2.5 h-2.5 text-amber-500" />}
-                        {c.plan} · {c.activeBotsCount}/{c.max_pairs}
-                      </span>
+                      {(() => {
+                        const isUnlim = Boolean(c.is_unlimited || (c.max_pairs || 0) >= 9999);
+                        return (
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black text-[10px] uppercase ${
+                              isUnlim
+                                ? 'bg-blue-500/15 text-[#226bff] border border-[#226bff]/40'
+                                : c.plan === 'pro'
+                                ? 'frosted-mint-card text-[#0b8d70] border border-[#0ec89c]/40'
+                                : 'frosted-seg-active text-[#226bff]'
+                            }`}
+                          >
+                            {isUnlim ? (
+                              <InfinityIcon className="w-3 h-3 text-[#226bff]" />
+                            ) : (
+                              c.plan === 'pro' && <Crown className="w-2.5 h-2.5 text-amber-500" />
+                            )}
+                            {isUnlim ? `UNLIMITED · ${c.activeBotsCount}/∞` : `${c.plan} · ${c.activeBotsCount}/${c.max_pairs}`}
+                          </span>
+                        );
+                      })()}
                     </td>
 
                     <td className="py-3 px-3.5">
-                      <span className="font-bold text-[#0b8d70] tabular-nums">
-                        {c.verified_referrals_count} / 15
-                      </span>
-                      {c.referred_by && (
-                        <p className="text-[10px] text-[#5c708e]">ref: @{c.referred_by}</p>
-                      )}
+                      <div className="space-y-1">
+                        <span className="font-bold text-[#0b8d70] tabular-nums block">
+                          {c.verified_referrals_count} / {proRefsRequiredInput}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleAdjustReferrals(c.id, 'deduct', 1)}
+                            className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-extrabold hover:bg-rose-200 cursor-pointer"
+                            title="Deduct 1 referral"
+                          >
+                            -1
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleAdjustReferrals(c.id, 'deduct', 5)}
+                            className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-extrabold hover:bg-rose-200 cursor-pointer"
+                            title="Deduct 5 referrals"
+                          >
+                            -5
+                          </button>
+                          {c.verified_referrals_count > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => handleAdjustReferrals(c.id, 'reset', 0)}
+                              className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[9px] font-extrabold hover:bg-slate-300 cursor-pointer inline-flex items-center gap-0.5"
+                              title="Reset referrals to 0"
+                            >
+                              <MinusCircle className="w-2.5 h-2.5" />0
+                            </button>
+                          )}
+                        </div>
+                        {c.referred_by && (
+                          <p className="text-[10px] text-[#5c708e]">ref: @{c.referred_by}</p>
+                        )}
+                      </div>
                     </td>
 
                     <td className="py-3 px-3.5 font-mono text-[11px] text-[#5c708e]">
@@ -597,8 +840,8 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
                     </td>
 
                     <td className="py-3 px-3.5 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        {/* Plan Toggle Button */}
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        {/* Plan Toggle Button (Free <-> PRO) */}
                         <button
                           type="button"
                           onClick={() => handleSetPlan(c.id, c.plan === 'pro' ? 'free' : 'pro')}
@@ -607,9 +850,39 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
                               ? 'frosted-blush-card text-amber-800'
                               : 'frosted-mint-card text-[#0b8d70]'
                           }`}
-                          title={c.plan === 'pro' ? 'Demote to Free (1 Slot)' : 'Upgrade to PRO (8 Slots)'}
+                          title={c.plan === 'pro' ? `Demote to Free (${freeMaxBotsInput})` : `Upgrade to PRO (${proMaxBotsInput})`}
                         >
-                          {c.plan === 'pro' ? 'To Free' : 'To PRO (8)'}
+                          {c.plan === 'pro' ? `To Free (${freeMaxBotsInput})` : `To PRO (${proMaxBotsInput})`}
+                        </button>
+
+                        {/* Unlimited Toggle Button */}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSetPlan(
+                              c.id,
+                              c.is_unlimited || (c.max_pairs || 0) >= 9999 ? 'pro' : 'unlimited'
+                            )
+                          }
+                          className={`h-7 px-2 rounded-lg text-[10px] font-extrabold cursor-pointer inline-flex items-center gap-1 transition active:scale-95 ${
+                            c.is_unlimited || (c.max_pairs || 0) >= 9999
+                              ? 'bg-[#226bff] text-white shadow-xs'
+                              : 'glass-control text-[#226bff]'
+                          }`}
+                          title="Grant Unlimited Bot Slots"
+                        >
+                          <InfinityIcon className="w-3 h-3" />
+                          <span>{c.is_unlimited || (c.max_pairs || 0) >= 9999 ? 'Unlim' : '∞'}</span>
+                        </button>
+
+                        {/* Custom Slots Button */}
+                        <button
+                          type="button"
+                          onClick={() => handleCustomSlots(c.id, c.max_pairs, c.username)}
+                          className="h-7 px-2 rounded-lg glass-control text-[#141d30] text-[10px] font-bold cursor-pointer transition active:scale-95"
+                          title="Set Custom Bot Limit"
+                        >
+                          Slots
                         </button>
 
                         {/* Suspension Toggle Button */}

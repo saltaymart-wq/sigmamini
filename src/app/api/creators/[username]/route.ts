@@ -10,7 +10,12 @@ import {
   sanitizeMenuPicUrl
 } from '@/lib/security';
 import { encryptPhone, decryptPhone, computePhoneHmac, maskPhone } from '@/lib/cryptoPhone';
-import { getEffectiveCreatorQuota, notifyWorkersRefreshTenant, reconcileCreatorBotInstances } from '@/lib/clusterScheduler';
+import {
+  getEffectiveCreatorQuota,
+  getPlatformQuotaConfig,
+  notifyWorkersRefreshTenant,
+  reconcileCreatorBotInstances
+} from '@/lib/clusterScheduler';
 
 export async function GET(
   req: NextRequest,
@@ -26,7 +31,7 @@ export async function GET(
     const admin = getSupabaseAdmin();
     let { data: creator, error: creatorErr } = await admin
       .from('creators')
-      .select('id, username, email, bot_name, owner_name, owner_number, menu_pic_url, channel_link, channel_jid, channel_name, plan, max_pairs, verified_referrals_count, is_suspended, created_at, social_platform, social_link, social_label, wallpaper_url')
+      .select('id, username, email, bot_name, owner_name, owner_number, menu_pic_url, channel_link, channel_jid, channel_name, plan, max_pairs, is_unlimited, verified_referrals_count, is_suspended, created_at, social_platform, social_link, social_label, wallpaper_url')
       .eq('username', username)
       .maybeSingle();
 
@@ -38,6 +43,7 @@ export async function GET(
         .maybeSingle();
       creator = fallbackRes.data ? {
         ...fallbackRes.data,
+        is_unlimited: false,
         social_platform: 'website',
         social_link: '',
         social_label: '',
@@ -49,9 +55,12 @@ export async function GET(
       return NextResponse.json({ success: false, error: 'Bot page not found.' }, { status: 404 });
     }
 
-    const liveBots = await reconcileCreatorBotInstances(creator.id);
+    const [liveBots, quotaSettings] = await Promise.all([
+      reconcileCreatorBotInstances(creator.id),
+      getPlatformQuotaConfig()
+    ]);
     const activeCount = liveBots.length;
-    const { isPro, maxPairs: effectiveMaxPairs } = getEffectiveCreatorQuota(creator);
+    const { isPro, isUnlimited, maxPairs: effectiveMaxPairs } = getEffectiveCreatorQuota(creator, quotaSettings);
 
     const wantsPrivate = req.nextUrl.searchParams.get('private') === '1';
     if (wantsPrivate) {
@@ -79,6 +88,7 @@ export async function GET(
 
       return NextResponse.json({
         success: true,
+        quotaSettings,
         creator: {
           ...creator,
           owner_number: decryptPhone(creator.owner_number),
@@ -87,6 +97,7 @@ export async function GET(
           social_label: creator.social_label || '',
           wallpaper_url: creator.wallpaper_url || '',
           plan: isPro ? 'pro' : creator.plan,
+          is_unlimited: isUnlimited,
           max_pairs: effectiveMaxPairs,
           activePairs: activeCount || 0
         },
@@ -119,10 +130,12 @@ export async function GET(
           social_label: creator.social_label || '',
           wallpaper_url: creator.wallpaper_url || '',
           plan: isPro ? 'pro' : creator.plan,
+          is_unlimited: isUnlimited,
           max_pairs: effectiveMaxPairs,
           verified_referrals_count: creator.verified_referrals_count,
           activePairs: activeCount || 0
-        }
+        },
+        quotaSettings
       },
       {
         headers: {
@@ -168,7 +181,8 @@ export async function PATCH(
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
 
     if (body.botName !== undefined) {
-      updates.bot_name = String(body.botName || 'SIGMA MD').trim().slice(0, 48) || 'SIGMA MD';
+      const cleanedBotName = String(body.botName || '').trim().slice(0, 48);
+      if (cleanedBotName) updates.bot_name = cleanedBotName;
     }
     if (body.ownerName !== undefined) {
       updates.owner_name = String(body.ownerName || 'Bot Owner').trim().slice(0, 48) || 'Bot Owner';

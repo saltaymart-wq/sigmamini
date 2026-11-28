@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { PortalShell } from '@/components/PortalShell';
 import { PairWidget } from '@/components/PairWidget';
-import { listAllWorkerNodes } from '@/lib/clusterScheduler';
+import { getPlatformQuotaConfig, listAllWorkerNodes } from '@/lib/clusterScheduler';
 import { Bot, Sparkles, Users, Layers, Shield, ArrowRight } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -16,9 +16,11 @@ export default async function HomePage({
   const rawRef = String(sp?.refq || sp?.ref || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
   let nodesCount = 1;
   let totalCap = 40;
+  let quotaSettings = { freeMaxBots: 1, proMaxBots: 8, proReferralsRequired: 15 };
 
   try {
-    const nodes = await listAllWorkerNodes();
+    const [nodes, q] = await Promise.all([listAllWorkerNodes(), getPlatformQuotaConfig()]);
+    quotaSettings = q;
     if (nodes.length > 0) {
       nodesCount = nodes.length;
       totalCap = nodes.reduce((s, n) => s + (n.max_sessions || 40), 0);
@@ -87,9 +89,9 @@ export default async function HomePage({
 
           <article className="rounded-2xl border border-slate-800 bg-slate-900/65 p-5">
             <Users className="w-6 h-6 text-emerald-400 mb-3" />
-            <h3 className="font-bold text-white text-base mb-1">0 Free -&gt; 8 PRO Bots</h3>
+            <h3 className="font-bold text-white text-base mb-1">{quotaSettings.freeMaxBots} Free -&gt; {quotaSettings.proMaxBots} PRO Bots</h3>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Free accounts par 0 slots hote hain. Apne <code className="text-emerald-300">?refq=username</code> se 15 verified connected referrals par <strong>8 PRO Bots</strong> unlock honge.
+              Free accounts par {quotaSettings.freeMaxBots} bot slots milte hain. Apne <code className="text-emerald-300">?refq=username</code> se {quotaSettings.proReferralsRequired} verified connected referrals par <strong>{quotaSettings.proMaxBots} PRO Bots</strong> unlock honge.
             </p>
           </article>
 

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { PortalShell } from '@/components/PortalShell';
 import { ImageKitUploader } from '@/components/ImageKitUploader';
 import { getSupabaseBrowser } from '@/lib/supabaseClients';
-import { Copy, Check, Crown, Sparkles, Trash2, Loader2, Save, RefreshCw, ExternalLink, Lock, Image as ImageIcon, X } from 'lucide-react';
+import { Copy, Check, Crown, Sparkles, Trash2, Loader2, Save, RefreshCw, ExternalLink, Lock, Image as ImageIcon, X, Settings, LayoutDashboard, Infinity as InfinityIcon } from 'lucide-react';
 import { FaFacebook, FaTiktok, FaInstagram, FaYoutube, FaGlobe, FaWhatsapp } from 'react-icons/fa6';
 
 interface CreatorData {
@@ -25,6 +25,7 @@ interface CreatorData {
   wallpaper_url?: string;
   plan: string;
   max_pairs: number;
+  is_unlimited?: boolean;
   verified_referrals_count: number;
   activePairs: number;
 }
@@ -79,6 +80,8 @@ export default function CreatorAdminPage({
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
   const [copiedRef, setCopiedRef] = useState(false);
+  const [activeTab, setActiveTab] = useState<'overview' | 'settings'>('overview');
+  const [quotaSettings, setQuotaSettings] = useState({ freeMaxBots: 1, proMaxBots: 8, proReferralsRequired: 15 });
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -107,6 +110,13 @@ export default function CreatorAdminPage({
 
       const c: CreatorData = json.creator;
       setCreator(c);
+      if (json.quotaSettings) {
+        setQuotaSettings({
+          freeMaxBots: Number(json.quotaSettings.freeMaxBots ?? 1),
+          proMaxBots: Number(json.quotaSettings.proMaxBots ?? 8),
+          proReferralsRequired: Number(json.quotaSettings.proReferralsRequired ?? 15)
+        });
+      }
       setBots(json.bots || []);
       setReferrals(json.referrals || []);
       setBotName(c.bot_name || '');
@@ -243,8 +253,11 @@ export default function CreatorAdminPage({
   }
 
   const refUrl = `https://mrsaqib.me/bot?ref=${creator.username}`;
-  const pct = Math.min(100, Math.round((creator.verified_referrals_count / 15) * 100));
-  const isPro = creator.plan === 'pro';
+  const isUnlimited = Boolean(creator.is_unlimited || (creator.max_pairs || 0) >= 9999);
+  const pct = isUnlimited
+    ? 100
+    : Math.min(100, Math.round((creator.verified_referrals_count / Math.max(1, quotaSettings.proReferralsRequired)) * 100));
+  const isPro = creator.plan === 'pro' || isUnlimited;
 
   return (
     <PortalShell brandName={`${creator.bot_name} Studio`}>
@@ -252,16 +265,36 @@ export default function CreatorAdminPage({
         <div className="frosted-ios-card rounded-[28px] p-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full frosted-mint-card text-[#0b8d70] mb-1.5">
-              {isPro ? <Crown className="w-3.5 h-3.5 text-amber-500" /> : <Sparkles className="w-3.5 h-3.5" />}
+              {isUnlimited ? (
+                <InfinityIcon className="w-3.5 h-3.5 text-[#226bff]" />
+              ) : isPro ? (
+                <Crown className="w-3.5 h-3.5 text-amber-500" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" />
+              )}
               <span>
-                {isPro
+                {isUnlimited
+                  ? `UNLIMITED · ${creator.activePairs}/∞ Bots`
+                  : isPro
                   ? `PRO · ${creator.activePairs}/${creator.max_pairs} Bots`
-                  : `FREE · ${creator.activePairs}/${creator.max_pairs || 1} Slot`}
+                  : `FREE · ${creator.activePairs}/${creator.max_pairs ?? quotaSettings.freeMaxBots} ${(creator.max_pairs ?? quotaSettings.freeMaxBots) === 1 ? 'Slot' : 'Slots'}`}
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-[#141d30]">@{creator.username} Studio</h1>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab(activeTab === 'settings' ? 'overview' : 'settings')}
+              className={`h-10 px-4 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${
+                activeTab === 'settings'
+                  ? 'frosted-seg-active text-[#226bff] shadow-sm'
+                  : 'glass-control text-[#141d30]'
+              }`}
+            >
+              {activeTab === 'settings' ? <LayoutDashboard className="w-3.5 h-3.5" /> : <Settings className="w-3.5 h-3.5" />}
+              <span>{activeTab === 'settings' ? 'Dashboard' : 'Settings'}</span>
+            </button>
             <button onClick={loadDashboard} className="glass-control h-10 px-3.5 rounded-full text-xs font-bold text-[#141d30] inline-flex items-center gap-1.5 cursor-pointer">
               <RefreshCw className="w-3.5 h-3.5" /> Refresh
             </button>
@@ -276,42 +309,158 @@ export default function CreatorAdminPage({
           </div>
         </div>
 
-        <section className="frosted-mint-card rounded-[28px] p-5 space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm sm:text-base font-extrabold text-[#141d30]">
-                Referral Progress ({creator.verified_referrals_count} / 15)
-              </h2>
-              <p className="text-xs text-[#455a76]">
-                Apna referral link (mrsaqib.me/bot) share karein — 15 verified bot connections par 8 PRO bots unlock ho jate hain.
-              </p>
-            </div>
-            <span className="text-base font-black text-[#0b8d70]">{pct}%</span>
-          </div>
-          <div className="h-2.5 rounded-full bg-white/70 overflow-hidden border border-white/90">
-            <div className="h-full bg-gradient-to-r from-[#226bff] to-[#0ec89c] transition-all" style={{ width: `${pct}%` }} />
-          </div>
-          <div className="flex flex-wrap items-center gap-2 glass-subpanel rounded-2xl p-2.5">
-            <code className="flex-1 text-xs font-mono font-semibold text-[#141d30] truncate px-1">{refUrl}</code>
-            <button
-              type="button"
-              onClick={() => {
-                navigator.clipboard.writeText(refUrl).then(() => {
-                  setCopiedRef(true);
-                  setTimeout(() => setCopiedRef(false), 1800);
-                }).catch(() => {});
-              }}
-              className="px-3.5 py-2 rounded-full frosted-seg-active font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              {copiedRef ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedRef ? 'Copied!' : 'Copy Link'}</span>
-            </button>
-          </div>
-        </section>
+        {/* Simple 2-Tab Navigation so Users Never Get Confused */}
+        <div className="frosted-segmented p-1 rounded-full grid grid-cols-2 gap-1 max-w-md">
+          <button
+            type="button"
+            onClick={() => setActiveTab('overview')}
+            className={`h-10 rounded-full text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
+              activeTab === 'overview' ? 'frosted-seg-active text-[#141d30]' : 'text-[#4c607e]'
+            }`}
+          >
+            <LayoutDashboard className="w-3.5 h-3.5" />
+            <span>Bots &amp; Referrals</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('settings')}
+            className={`h-10 rounded-full text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
+              activeTab === 'settings' ? 'frosted-seg-active text-[#226bff]' : 'text-[#4c607e]'
+            }`}
+          >
+            <Settings className="w-3.5 h-3.5" />
+            <span>Web Settings</span>
+          </button>
+        </div>
 
-        <div className="grid lg:grid-cols-2 gap-4 sm:gap-5 items-start">
-          <form onSubmit={handleSaveBranding} className="frosted-ios-card rounded-[28px] p-5 sm:p-6 space-y-4">
-            <h2 className="text-base font-extrabold text-[#141d30]">Bot Customization & Branding</h2>
+        {activeTab === 'overview' && (
+          <>
+            <section className="frosted-mint-card rounded-[28px] p-5 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm sm:text-base font-extrabold text-[#141d30]">
+                    {isUnlimited
+                      ? `Unlimited PRO Access Active (Referrals: ${creator.verified_referrals_count})`
+                      : `Referral Progress (${creator.verified_referrals_count} / ${quotaSettings.proReferralsRequired})`}
+                  </h2>
+                  <p className="text-xs text-[#455a76]">
+                    {isUnlimited
+                      ? 'Master Admin ne aapke account par Unlimited Bot hosting enable kar di hai.'
+                      : `Apna referral link (mrsaqib.me/bot) share karein — ${quotaSettings.proReferralsRequired} verified bot connections par ${quotaSettings.proMaxBots} PRO bots unlock ho jate hain.`}
+                  </p>
+                </div>
+                <span className="text-base font-black text-[#0b8d70]">{isUnlimited ? '∞' : `${pct}%`}</span>
+              </div>
+              <div className="h-2.5 rounded-full bg-white/70 overflow-hidden border border-white/90">
+                <div className="h-full bg-gradient-to-r from-[#226bff] to-[#0ec89c] transition-all" style={{ width: `${pct}%` }} />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 glass-subpanel rounded-2xl p-2.5">
+                <code className="flex-1 text-xs font-mono font-semibold text-[#141d30] truncate px-1">{refUrl}</code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(refUrl).then(() => {
+                      setCopiedRef(true);
+                      setTimeout(() => setCopiedRef(false), 1800);
+                    }).catch(() => {});
+                  }}
+                  className="px-3.5 py-2 rounded-full frosted-seg-active font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {copiedRef ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedRef ? 'Copied!' : 'Copy Link'}</span>
+                </button>
+              </div>
+            </section>
+
+            {/* Quick Web Customization Shortcut Banner */}
+            <div className="frosted-ios-card rounded-[24px] p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs sm:text-sm font-extrabold text-[#141d30]">
+                  Bot Name, DP, Channel Link ya Wallpaper Change Karna Hai?
+                </p>
+                <p className="text-[11px] text-[#526582]">
+                  Apni website ki tamam branding aur customization Settings panel ke andar mojood hai.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                className="cta-liquid-btn h-10 px-4 rounded-full text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>Open Settings</span>
+              </button>
+            </div>
+
+            <div className="grid lg:grid-cols-2 gap-4 sm:gap-5 items-start">
+              <section className="frosted-ios-card rounded-[28px] p-5 sm:p-6">
+                <h2 className="text-base font-extrabold text-[#141d30] mb-3">
+                  Hosted Bots ({creator.activePairs} / {isUnlimited ? '∞' : (creator.max_pairs ?? quotaSettings.freeMaxBots)})
+                </h2>
+                {bots.length === 0 ? (
+                  <p className="text-xs text-[#5c708e]">Abhi koi WhatsApp number hosted nahi hai.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {bots.map((b) => (
+                      <div key={b.id} className="glass-subpanel rounded-2xl p-3 flex items-center justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-mono font-bold text-[#141d30]">{b.maskedPhone}</p>
+                          <p className="text-[11px] text-[#526582]">
+                            Status: <span className={b.status === 'connected' ? 'text-[#0b8d70] font-bold' : 'text-amber-600 font-semibold'}>{b.status}</span> · {b.worker_node_id || 'mini-1'}
+                          </p>
+                        </div>
+                        {b.status !== 'disconnected' && (
+                          <button
+                            type="button"
+                            onClick={() => handleDisconnect(b.id)}
+                            className="p-2 rounded-xl frosted-blush-card text-rose-600 hover:brightness-95 cursor-pointer"
+                            title="Disconnect Bot"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="frosted-ios-card rounded-[28px] p-5 sm:p-6">
+                <h2 className="text-base font-extrabold text-[#141d30] mb-3">Recent Referrals</h2>
+                {referrals.length === 0 ? (
+                  <p className="text-xs text-[#5c708e]">Abhi koi verified connected referral nahi mila.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {referrals.map((r) => (
+                      <div key={r.id} className="flex items-center justify-between text-xs border-b border-white/70 pb-2">
+                        <span className="font-mono font-semibold text-[#141d30]">{r.maskedPhone}</span>
+                        <span className="px-2.5 py-0.5 rounded-full frosted-mint-card text-[#0b8d70] uppercase font-bold text-[10px]">
+                          {r.botSource} connected
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          </>
+        )}
+
+        {activeTab === 'settings' && (
+          <form onSubmit={handleSaveBranding} className="frosted-ios-card rounded-[28px] p-5 sm:p-6 space-y-4 max-w-2xl">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Settings className="w-4 h-4 text-[#226bff]" />
+                <h2 className="text-base font-extrabold text-[#141d30]">Web &amp; Bot Customization Settings</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('overview')}
+                className="glass-control h-8 px-3 rounded-full text-[11px] font-bold text-[#141d30] cursor-pointer"
+              >
+                Back to Bots
+              </button>
+            </div>
             {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
             {saveMsg && <p className="text-xs font-bold text-[#0b8d70]">{saveMsg}</p>}
 
@@ -465,63 +614,10 @@ export default function CreatorAdminPage({
 
             <button type="submit" disabled={saving} className="cta-liquid-btn w-full h-12 rounded-2xl text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg">
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              <span>Save & Apply Live</span>
+              <span>Save &amp; Apply Live</span>
             </button>
           </form>
-
-          {/* Right column: Hosted Bots & Referrals */}
-          <div className="space-y-4 sm:space-y-5">
-            <section className="frosted-ios-card rounded-[28px] p-5 sm:p-6">
-              <h2 className="text-base font-extrabold text-[#141d30] mb-3">
-                Hosted Bots ({creator.activePairs} / {creator.max_pairs || 1})
-              </h2>
-              {bots.length === 0 ? (
-                <p className="text-xs text-[#5c708e]">Abhi koi WhatsApp number hosted nahi hai.</p>
-              ) : (
-                <div className="space-y-2.5">
-                  {bots.map((b) => (
-                    <div key={b.id} className="glass-subpanel rounded-2xl p-3 flex items-center justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-mono font-bold text-[#141d30]">{b.maskedPhone}</p>
-                        <p className="text-[11px] text-[#526582]">
-                          Status: <span className={b.status === 'connected' ? 'text-[#0b8d70] font-bold' : 'text-amber-600 font-semibold'}>{b.status}</span> · {b.worker_node_id || 'mini-1'}
-                        </p>
-                      </div>
-                      {b.status !== 'disconnected' && (
-                        <button
-                          type="button"
-                          onClick={() => handleDisconnect(b.id)}
-                          className="p-2 rounded-xl frosted-blush-card text-rose-600 hover:brightness-95 cursor-pointer"
-                          title="Disconnect Bot"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className="frosted-ios-card rounded-[28px] p-5 sm:p-6">
-              <h2 className="text-base font-extrabold text-[#141d30] mb-3">Recent Referrals</h2>
-              {referrals.length === 0 ? (
-                <p className="text-xs text-[#5c708e]">Abhi koi verified connected referral nahi mila.</p>
-              ) : (
-                <div className="space-y-2">
-                  {referrals.map((r) => (
-                    <div key={r.id} className="flex items-center justify-between text-xs border-b border-white/70 pb-2">
-                      <span className="font-mono font-semibold text-[#141d30]">{r.maskedPhone}</span>
-                      <span className="px-2.5 py-0.5 rounded-full frosted-mint-card text-[#0b8d70] uppercase font-bold text-[10px]">
-                        {r.botSource} connected
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
-        </div>
+        )}
       </div>
     </PortalShell>
   );

@@ -18,14 +18,23 @@ export async function POST(req: NextRequest) {
 
     if (action === 'grant_pro' || action === 'set_quota') {
       const username = normalizeUsername(body.username);
-      const maxPairs = Math.max(0, Math.min(8, Number(body.maxPairs ?? 8)));
-      const plan = maxPairs > 0 ? 'pro' : 'free';
-      const { error } = await admin
-        .from('creators')
-        .update({ plan, max_pairs: maxPairs, updated_at: new Date().toISOString() })
-        .eq('username', username);
+      const isUnlimited = Boolean(body.unlimited);
+      const maxPairs = isUnlimited ? 9999 : Math.max(0, Math.min(9999, Number(body.maxPairs ?? 8)));
+      const plan = isUnlimited || maxPairs > 1 ? 'pro' : 'free';
+      const patch: Record<string, unknown> = {
+        plan,
+        max_pairs: maxPairs,
+        is_unlimited: isUnlimited,
+        updated_at: new Date().toISOString()
+      };
+      let { error } = await admin.from('creators').update(patch).eq('username', username);
+      if (error && /column.*is_unlimited.*does not exist/i.test(error.message)) {
+        delete patch.is_unlimited;
+        const retry = await admin.from('creators').update(patch).eq('username', username);
+        error = retry.error;
+      }
       if (error) return NextResponse.json({ success: false, error: error.message }, { status: 400 });
-      return NextResponse.json({ success: true, username, plan, maxPairs });
+      return NextResponse.json({ success: true, username, plan, maxPairs, isUnlimited });
     }
 
     if (action === 'add_worker') {

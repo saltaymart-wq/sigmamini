@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { PortalShell } from '@/components/PortalShell';
 import { PairWidget } from '@/components/PairWidget';
 import { getSupabaseAdmin } from '@/lib/supabaseClients';
-import { getEffectiveCreatorQuota, reconcileCreatorBotInstances } from '@/lib/clusterScheduler';
+import { getEffectiveCreatorQuota, getPlatformQuotaConfig, reconcileCreatorBotInstances, UNLIMITED_MAX_PAIRS } from '@/lib/clusterScheduler';
 import { normalizeUsername, RESERVED_SLUGS, sanitizeExternalHttpUrl } from '@/lib/security';
 import { ExternalLink, Crown, Sparkles, UserCheck } from 'lucide-react';
 import { FaFacebook, FaTiktok, FaInstagram, FaYoutube, FaGlobe, FaWhatsapp } from 'react-icons/fa6';
@@ -73,7 +73,7 @@ async function loadPublicCreator(rawSlug: string) {
 
   let { data: creator, error: creatorErr } = await admin
     .from('creators')
-    .select('id, username, bot_name, owner_name, menu_pic_url, channel_link, channel_name, plan, max_pairs, verified_referrals_count, is_suspended, social_platform, social_link, social_label, wallpaper_url')
+    .select('id, username, bot_name, owner_name, menu_pic_url, channel_link, channel_name, plan, max_pairs, is_unlimited, verified_referrals_count, is_suspended, social_platform, social_link, social_label, wallpaper_url')
     .eq('username', username)
     .maybeSingle();
 
@@ -85,6 +85,7 @@ async function loadPublicCreator(rawSlug: string) {
       .maybeSingle();
     creator = fallbackRes.data ? {
       ...fallbackRes.data,
+      is_unlimited: false,
       social_platform: 'website',
       social_link: '',
       social_label: '',
@@ -94,14 +95,19 @@ async function loadPublicCreator(rawSlug: string) {
 
   if (!creator || creator.is_suspended) return null;
 
-  const liveBots = await reconcileCreatorBotInstances(creator.id);
-  const { isPro, maxPairs } = getEffectiveCreatorQuota(creator);
+  const [liveBots, quotaSettings] = await Promise.all([
+    reconcileCreatorBotInstances(creator.id),
+    getPlatformQuotaConfig()
+  ]);
+  const { isPro, isUnlimited, maxPairs } = getEffectiveCreatorQuota(creator, quotaSettings);
 
   return {
     ...creator,
     plan: isPro ? 'pro' : creator.plan,
+    is_unlimited: isUnlimited,
     max_pairs: maxPairs,
-    activePairs: liveBots.length
+    activePairs: liveBots.length,
+    quotaSettings
   };
 }
 
@@ -134,8 +140,11 @@ export default async function CreatorPairPage({
   if (!creator) notFound();
 
   const isPro = creator.plan === 'pro';
-  const maxPairs = creator.max_pairs > 0 ? creator.max_pairs : 1;
-  const slotsLeft = Math.max(0, maxPairs - creator.activePairs);
+  const isUnlimited = Boolean(creator.is_unlimited || creator.max_pairs >= UNLIMITED_MAX_PAIRS);
+  const maxPairs = isUnlimited ? UNLIMITED_MAX_PAIRS : Math.max(0, Number(creator.max_pairs ?? creator.quotaSettings.freeMaxBots));
+  const slotsLeft = isUnlimited ? 999 : Math.max(0, maxPairs - creator.activePairs);
+  const proReqRefs = creator.quotaSettings.proReferralsRequired;
+  const proMaxBots = creator.quotaSettings.proMaxBots;
   const safeSocialLink = sanitizeExternalHttpUrl(creator.social_link);
   const safeChannelLink = sanitizeExternalHttpUrl(creator.channel_link);
   const safeWallpaperUrl = sanitizeExternalHttpUrl(creator.wallpaper_url);
@@ -170,9 +179,11 @@ export default async function CreatorPairPage({
               <div className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full frosted-mint-card text-[#0b8d70] mb-1">
                 {isPro ? <Crown className="w-3 h-3 text-amber-500" /> : <Sparkles className="w-3 h-3" />}
                 <span>
-                  {isPro
+                  {isUnlimited
+                    ? `UNLIMITED · ${creator.activePairs}/∞ Bots`
+                    : isPro
                     ? `PRO · ${creator.activePairs}/${maxPairs} Bots`
-                    : `FREE · ${creator.activePairs}/${maxPairs} Slot`}
+                    : `FREE · ${creator.activePairs}/${maxPairs} ${maxPairs === 1 ? 'Slot' : 'Slots'}`}
                 </span>
               </div>
               <h1 className="text-xl font-black text-[#141d30] truncate">{creator.bot_name}</h1>
@@ -185,11 +196,13 @@ export default async function CreatorPairPage({
 
           <div className="grid grid-cols-2 gap-2.5 text-center">
             <div className="glass-subpanel rounded-2xl p-3">
-              <p className="text-lg font-black text-[#226bff] tabular-nums">{creator.activePairs} / {maxPairs}</p>
+              <p className="text-lg font-black text-[#226bff] tabular-nums">{creator.activePairs} / {isUnlimited ? '∞' : maxPairs}</p>
               <p className="text-[11px] font-semibold text-[#5c708e]">Active Slots</p>
             </div>
             <div className="glass-subpanel rounded-2xl p-3">
-              <p className="text-lg font-black text-[#0b8d70] tabular-nums">{creator.verified_referrals_count} / 15</p>
+              <p className="text-lg font-black text-[#0b8d70] tabular-nums">
+                {isUnlimited ? '∞' : `${creator.verified_referrals_count} / ${proReqRefs}`}
+              </p>
               <p className="text-[11px] font-semibold text-[#5c708e]">PRO Progress</p>
             </div>
           </div>
@@ -240,7 +253,7 @@ export default async function CreatorPairPage({
                 <p>
                   {isPro
                     ? `${creator.bot_name} ke tamam ${maxPairs}/${maxPairs} PRO slots abhi connected hain.`
-                    : `@${creator.username} ka 1/1 Free slot abhi active hai — 8 PRO bots unlock karne ke liye ${Math.max(0, 15 - creator.verified_referrals_count)} aur friends mrsaqib.me/bot par connect karein (ya neeche Default SIGMA MD se pair karein).`}
+                    : `@${creator.username} ka ${maxPairs}/${maxPairs} Free quota abhi active hai — ${proMaxBots} PRO bots unlock karne ke liye ${Math.max(0, proReqRefs - creator.verified_referrals_count)} aur friends mrsaqib.me/bot par connect karein (ya neeche Default SIGMA MD se pair karein).`}
                 </p>
                 {!isPro && (
                   <a

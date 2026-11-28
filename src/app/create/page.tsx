@@ -17,13 +17,14 @@ export default function CreateBotPage() {
   const [username, setUsername] = useState('');
   const [refCode, setRefCode] = useState('');
 
-  const [botName, setBotName] = useState('SIGMA MD');
+  const [botName, setBotName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [ownerNumber, setOwnerNumber] = useState('');
   const [menuPicUrl, setMenuPicUrl] = useState('');
   const [channelLink, setChannelLink] = useState('');
   const [channelJid, setChannelJid] = useState('');
   const [channelName, setChannelName] = useState('');
+  const [quotaSettings, setQuotaSettings] = useState({ freeMaxBots: 1, proMaxBots: 8, proReferralsRequired: 15 });
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -40,6 +41,18 @@ export default function CreateBotPage() {
       if (resolved.length >= 3 && resolved.length <= 24) {
         setRefCode(resolved);
       }
+      fetch('/api/workers/stats')
+        .then((r) => r.json())
+        .then((d) => {
+          if (d?.quotaSettings) {
+            setQuotaSettings({
+              freeMaxBots: Number(d.quotaSettings.freeMaxBots ?? 1),
+              proMaxBots: Number(d.quotaSettings.proMaxBots ?? 8),
+              proReferralsRequired: Number(d.quotaSettings.proReferralsRequired ?? 15)
+            });
+          }
+        })
+        .catch(() => {});
     }
   }, []);
 
@@ -277,14 +290,14 @@ export default function CreateBotPage() {
               <div>
                 <h2 className="text-xl font-black text-[#141d30]">@{cleanUser} Live Ho Gaya!</h2>
                 <p className="text-xs sm:text-sm text-[#526582] mt-1">
-                  Free plan par aapko <strong>1 custom bot slot</strong> mil gaya hai — <strong>15 friends</strong> ko connect karwa ke <strong>8 PRO bots</strong> unlock karein.
+                  Free plan par aapko <strong>{quotaSettings.freeMaxBots} custom bot {quotaSettings.freeMaxBots === 1 ? 'slot' : 'slots'}</strong> mil {quotaSettings.freeMaxBots === 1 ? 'gaya hai' : 'gaye hain'} — <strong>{quotaSettings.proReferralsRequired} friends</strong> ko connect karwa ke <strong>{quotaSettings.proMaxBots} PRO bots</strong> unlock karein.
                 </p>
               </div>
 
               <div className="space-y-2.5 text-left">
                 {[
                   { key: 'public', label: 'Your Bot Pair Site', url: `${origin}/${cleanUser}` },
-                  { key: 'ref', label: 'Referral Link (15 Refs = 8 Bots)', url: `https://mrsaqib.me/bot?ref=${cleanUser}` },
+                  { key: 'ref', label: `Referral Link (${quotaSettings.proReferralsRequired} Refs = ${quotaSettings.proMaxBots} Bots)`, url: `https://mrsaqib.me/bot?ref=${cleanUser}` },
                   { key: 'admin', label: 'Manage / Edit Panel', url: `${origin}/admin${cleanUser}` }
                 ].map((item) => (
                   <div key={item.key} className="glass-subpanel rounded-2xl p-3 flex items-center justify-between gap-3">
@@ -410,7 +423,7 @@ export default function CreateBotPage() {
                         required
                         value={username}
                         onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''))}
-                        placeholder="mrsaqib"
+                        placeholder="your username"
                         className="frosted-input w-full h-12 pl-8 pr-4 rounded-2xl font-mono text-sm font-semibold placeholder:text-[#8ea0b8]"
                       />
                     </div>
@@ -463,7 +476,7 @@ export default function CreateBotPage() {
                       required
                       value={botName}
                       onChange={(e) => setBotName(e.target.value)}
-                      placeholder="SIGMA MD"
+                      placeholder="your bot name"
                       className="frosted-input w-full h-12 px-4 rounded-2xl text-sm font-semibold placeholder:text-[#8ea0b8]"
                     />
                   </div>
@@ -474,7 +487,7 @@ export default function CreateBotPage() {
                       required
                       value={ownerName}
                       onChange={(e) => setOwnerName(e.target.value)}
-                      placeholder="MR SAQIB"
+                      placeholder="your owner name"
                       className="frosted-input w-full h-12 px-4 rounded-2xl text-sm font-semibold placeholder:text-[#8ea0b8]"
                     />
                   </div>
@@ -500,7 +513,7 @@ export default function CreateBotPage() {
                     required
                     value={ownerNumber}
                     onChange={(e) => setOwnerNumber(e.target.value)}
-                    placeholder="923438673242"
+                    placeholder="923001234567"
                     className="frosted-input w-full h-12 px-4 rounded-2xl font-mono text-sm font-semibold placeholder:text-[#8ea0b8]"
                   />
                   <div className="flex gap-2.5 pt-1">

@@ -314,22 +314,81 @@ export async function notifyWorkersRefreshTenant(
   );
 }
 
-export const STRICT_MAX_BOTS_PER_CREATOR = 8;
+export interface PlatformQuotaConfig {
+  freeMaxBots: number;
+  proMaxBots: number;
+  proReferralsRequired: number;
+}
 
-export function getEffectiveCreatorQuota(creator: {
-  plan?: string | null;
-  max_pairs?: number | null;
-  verified_referrals_count?: number | null;
-  is_suspended?: boolean | null;
-}) {
-  if (creator?.is_suspended) {
-    return { isPro: false, maxPairs: 0 };
+export const DEFAULT_PLATFORM_QUOTA: PlatformQuotaConfig = {
+  freeMaxBots: 1,
+  proMaxBots: 8,
+  proReferralsRequired: 15
+};
+
+export const STRICT_MAX_BOTS_PER_CREATOR = 8;
+export const UNLIMITED_MAX_PAIRS = 9999;
+
+export async function getPlatformQuotaConfig(): Promise<PlatformQuotaConfig> {
+  try {
+    const admin = getSupabaseAdmin();
+    const { data, error } = await admin
+      .from('platform_controls')
+      .select('free_max_bots, pro_max_bots, pro_referrals_required')
+      .eq('id', 'global')
+      .maybeSingle();
+
+    if (error || !data) {
+      return { ...DEFAULT_PLATFORM_QUOTA };
+    }
+
+    const freeMaxBots = Math.max(0, Math.min(500, Number(data.free_max_bots ?? DEFAULT_PLATFORM_QUOTA.freeMaxBots)));
+    const proMaxBots = Math.max(1, Math.min(500, Number(data.pro_max_bots ?? DEFAULT_PLATFORM_QUOTA.proMaxBots)));
+    const proReferralsRequired = Math.max(
+      1,
+      Math.min(500, Number(data.pro_referrals_required ?? DEFAULT_PLATFORM_QUOTA.proReferralsRequired))
+    );
+
+    return { freeMaxBots, proMaxBots, proReferralsRequired };
+  } catch {
+    return { ...DEFAULT_PLATFORM_QUOTA };
   }
+}
+
+export function getEffectiveCreatorQuota(
+  creator: {
+    plan?: string | null;
+    max_pairs?: number | null;
+    verified_referrals_count?: number | null;
+    is_suspended?: boolean | null;
+    is_unlimited?: boolean | null;
+  },
+  quotaConfig: PlatformQuotaConfig = DEFAULT_PLATFORM_QUOTA
+) {
+  if (creator?.is_suspended) {
+    return { isPro: false, isUnlimited: false, maxPairs: 0 };
+  }
+  const isUnlimited = Boolean(
+    creator?.is_unlimited || Number(creator?.max_pairs || 0) >= UNLIMITED_MAX_PAIRS
+  );
+  if (isUnlimited) {
+    return { isPro: true, isUnlimited: true, maxPairs: UNLIMITED_MAX_PAIRS };
+  }
+
   const refs = Number(creator?.verified_referrals_count || 0);
-  const isPro = creator?.plan === 'pro' || refs >= 15;
-  const minQuota = isPro ? STRICT_MAX_BOTS_PER_CREATOR : 1;
-  const maxPairs = Math.min(STRICT_MAX_BOTS_PER_CREATOR, Math.max(minQuota, Number(creator?.max_pairs || 0)));
-  return { isPro, maxPairs };
+  const isPro = creator?.plan === 'pro' || refs >= quotaConfig.proReferralsRequired;
+  const rawMax = creator?.max_pairs !== null && creator?.max_pairs !== undefined ? Number(creator.max_pairs) : null;
+
+  if (isPro) {
+    const maxPairs =
+      creator?.plan === 'pro'
+        ? Math.max(1, rawMax !== null && rawMax > 0 ? rawMax : quotaConfig.proMaxBots)
+        : Math.max(quotaConfig.proMaxBots, rawMax || 0);
+    return { isPro: true, isUnlimited: false, maxPairs };
+  }
+
+  const maxPairs = rawMax !== null && rawMax >= 0 ? rawMax : quotaConfig.freeMaxBots;
+  return { isPro: false, isUnlimited: false, maxPairs };
 }
 
 export interface ReconciledBotRow {

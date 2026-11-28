@@ -158,7 +158,7 @@ export function PairWidget({
               inputMode="numeric"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="923438673242"
+              placeholder="923001234567"
               className="frosted-input w-full h-12 px-4 rounded-2xl font-mono text-[15px] font-semibold placeholder:text-[#8ea0b8]"
             />
           </div>

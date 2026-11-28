@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { listAllWorkerNodes, syncAndWakeWorkerNodes } from '@/lib/clusterScheduler';
+import { getPlatformQuotaConfig, listAllWorkerNodes, syncAndWakeWorkerNodes } from '@/lib/clusterScheduler';
 
 export const maxDuration = 25;
 
@@ -20,11 +20,13 @@ export async function GET() {
 
     const totalCapacity = nodes.reduce((sum, n) => sum + (n.max_sessions || 40), 0);
     const totalActive = nodes.reduce((sum, n) => sum + (n.active_sessions || 0), 0);
+    const quotaSettings = await getPlatformQuotaConfig();
     return NextResponse.json({
       success: true,
       totalNodes: nodes.length,
       totalCapacity,
-      totalActive
+      totalActive,
+      quotaSettings
     }, {
       headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' }
     });
