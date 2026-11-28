@@ -6,6 +6,7 @@ import {
 import { selectBestWorkerNode } from '@/lib/clusterScheduler';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 25;
 
 interface UpstreamPairResponse {
   success?: boolean;

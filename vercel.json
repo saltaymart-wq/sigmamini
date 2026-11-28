@@ -1,17 +1,5 @@
 {
   "framework": "nextjs",
-  "cleanUrls": true,
-  "functions": {
-    "src/app/api/pair/route.ts": {
-      "maxDuration": 25
-    },
-    "src/app/api/tenant/pair/route.ts": {
-      "maxDuration": 25
-    },
-    "src/app/api/**/*": {
-      "maxDuration": 10
-    }
-  },
   "headers": [
     {
       "source": "/(.*)\\.(ico|png|jpg|jpeg|svg|webp|woff2|woff|ttf|css|js)",

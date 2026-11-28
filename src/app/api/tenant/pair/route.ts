@@ -9,6 +9,8 @@ import {
 } from '@/lib/cryptoPhone';
 import { getEffectiveCreatorQuota, reconcileCreatorBotInstances, selectBestWorkerNode } from '@/lib/clusterScheduler';
 
+export const maxDuration = 25;
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
