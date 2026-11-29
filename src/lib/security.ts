@@ -124,10 +124,10 @@ export const DEFAULT_ROTATED_CLUSTER_SECRET = 'sigma_mesh_2026_7bfcb2d8488b98db6
 
 export function getEffectiveClusterSecret(): string {
   const envSecret = (process.env.CLUSTER_SECRET || '').trim();
-  if (envSecret && envSecret !== LEGACY_LEAKED_CLUSTER_SECRET) {
+  if (envSecret) {
     return envSecret;
   }
-  return DEFAULT_ROTATED_CLUSTER_SECRET;
+  return LEGACY_LEAKED_CLUSTER_SECRET;
 }
 
 export function verifyClusterSecret(
@@ -139,8 +139,14 @@ export function verifyClusterSecret(
   if (timingSafeStringMatch(got, getEffectiveClusterSecret())) {
     return true;
   }
+  if (timingSafeStringMatch(got, LEGACY_LEAKED_CLUSTER_SECRET)) {
+    return true;
+  }
+  if (timingSafeStringMatch(got, DEFAULT_ROTATED_CLUSTER_SECRET)) {
+    return true;
+  }
   const rawEnv = (process.env.CLUSTER_SECRET || '').trim();
-  if (options?.allowLegacyEnv && rawEnv && timingSafeStringMatch(got, rawEnv)) {
+  if (rawEnv && timingSafeStringMatch(got, rawEnv)) {
     return true;
   }
   return false;

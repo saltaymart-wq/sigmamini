@@ -6,11 +6,12 @@ import { PairWidget } from '@/components/PairWidget';
 import { getSupabaseAdmin } from '@/lib/supabaseClients';
 import { getEffectiveCreatorQuota, getPlatformQuotaConfig, reconcileCreatorBotInstances, UNLIMITED_MAX_PAIRS } from '@/lib/clusterScheduler';
 import { normalizeUsername, RESERVED_SLUGS, sanitizeExternalHttpUrl } from '@/lib/security';
+import { maskPhone } from '@/lib/cryptoPhone';
 import { ExternalLink, Crown, Sparkles, UserCheck } from 'lucide-react';
 import { FaFacebook, FaTiktok, FaInstagram, FaYoutube, FaGlobe, FaWhatsapp } from 'react-icons/fa6';
 
-// Edge CDN Caching: Revalidate every 60s without static-to-dynamic SSR bailouts
-export const revalidate = 60;
+// Edge CDN Caching: Fast 10s revalidation for instant disconnect & slot freeing
+export const revalidate = 10;
 
 function resolveSocialBadge(link: string, rawPlatform?: string, customLabel?: string) {
   const p = String(rawPlatform || '').trim().toLowerCase();
@@ -114,6 +115,11 @@ const loadPublicCreator = cache(async function loadPublicCreator(rawSlug: string
     is_unlimited: isUnlimited,
     max_pairs: maxPairs,
     activePairs: liveBots.length,
+    liveBots: liveBots.map((b) => ({
+      id: b.id,
+      maskedPhone: maskPhone(b.phone_number),
+      status: b.status
+    })),
     quotaSettings
   };
 });
@@ -209,6 +215,40 @@ export default async function CreatorPairPage({
               </p>
               <p className="text-[11px] font-semibold text-[#5c708e]">Available Slots</p>
             </div>
+          </div>
+
+          {/* Connected Bots Live Status */}
+          <div className="glass-subpanel rounded-2xl p-3.5 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black text-[#141d30] flex items-center gap-1.5">
+                <span className={`w-2 h-2 rounded-full ${creator.activePairs > 0 ? 'bg-[#0ec89c] animate-pulse' : 'bg-slate-400'}`} />
+                <span>Connected Bots ({creator.activePairs})</span>
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full frosted-mint-card text-[#0b8d70]">
+                {creator.activePairs > 0 ? 'Online' : 'Slots Ready'}
+              </span>
+            </div>
+
+            {creator.liveBots.length === 0 ? (
+              <p className="text-[11.5px] text-[#5c708e]">Abhi koi bot connected nahi hai · Slots khali hain.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {creator.liveBots.map((b: { id: string; maskedPhone: string; status: string }) => (
+                  <div
+                    key={b.id}
+                    className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-xl bg-white/40 border border-white/60"
+                  >
+                    <span className="font-mono font-bold text-[#141d30] tracking-wide">
+                      {b.maskedPhone}
+                    </span>
+                    <span className="text-[10px] font-extrabold text-[#0b8d70] flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#0ec89c]" />
+                      Online
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Custom Social / Website Button */}

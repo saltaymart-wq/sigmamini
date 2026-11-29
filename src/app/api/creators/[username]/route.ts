@@ -135,11 +135,16 @@ export async function GET(
           verified_referrals_count: creator.verified_referrals_count,
           activePairs: activeCount || 0
         },
+        liveBots: (liveBots || []).map((b) => ({
+          id: b.id,
+          maskedPhone: maskPhone(b.phone_number),
+          status: b.status
+        })),
         quotaSettings
       },
       {
         headers: {
-          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120'
+          'Cache-Control': 'no-store, max-age=0'
         }
       }
     );

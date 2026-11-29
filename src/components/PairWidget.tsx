@@ -45,6 +45,21 @@ export function PairWidget({
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    if (!username) return;
+    fetch(`/api/creators/${encodeURIComponent(username)}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.creator?.activePairs !== undefined) {
+          const remoteSlotsLeft = data.creator.is_unlimited ? 999 : Math.max(0, data.creator.max_pairs - data.creator.activePairs);
+          if (remoteSlotsLeft > 0) {
+            setSlotsFullCard(null);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [username]);
+
+  useEffect(() => {
     if (typeof window === 'undefined') return;
     const q = new URLSearchParams(window.location.search);
     const fromUrl = (q.get('refq') || q.get('ref') || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');

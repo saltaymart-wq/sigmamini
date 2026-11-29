@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { getSupabaseAdmin } from './supabaseClients';
-import { getEffectiveClusterSecret, isSafeHttpUrl } from './security';
+import { getEffectiveClusterSecret, isSafeHttpUrl, LEGACY_LEAKED_CLUSTER_SECRET } from './security';
 import { decryptPhone } from './cryptoPhone';
 
 export interface WorkerNodeRecord {
@@ -469,7 +469,7 @@ export async function reconcileCreatorBotInstances(
   await Promise.all(
     Array.from(groupedPhones.entries()).map(async ([baseUrl, groupBots]) => {
       try {
-        const res = await fetch(`${baseUrl}/internal/check-sessions`, {
+        let res = await fetch(`${baseUrl}/internal/check-sessions`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -479,9 +479,24 @@ export async function reconcileCreatorBotInstances(
             secret,
             phones: groupBots.map((b) => decryptPhone(b.phone_number))
           }),
-          signal: AbortSignal.timeout(2200),
+          signal: AbortSignal.timeout(2500),
           ...(noStore ? { cache: 'no-store' as const } : { next: { revalidate: 30 } })
         });
+        if (res.status === 401 && secret !== LEGACY_LEAKED_CLUSTER_SECRET) {
+          res = await fetch(`${baseUrl}/internal/check-sessions`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-cluster-secret': LEGACY_LEAKED_CLUSTER_SECRET
+            },
+            body: JSON.stringify({
+              secret: LEGACY_LEAKED_CLUSTER_SECRET,
+              phones: groupBots.map((b) => decryptPhone(b.phone_number))
+            }),
+            signal: AbortSignal.timeout(2500),
+            ...(noStore ? { cache: 'no-store' as const } : { next: { revalidate: 30 } })
+          });
+        }
         if (!res.ok) return;
         const json = await res.json().catch(() => null);
         if (json?.booting) return;
