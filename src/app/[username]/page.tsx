@@ -52,6 +52,15 @@ function resolveSocialBadge(link: string, rawPlatform?: string, customLabel?: st
       bg: 'frosted-ios-card border-[#ff0000]/30 hover:border-[#ff0000]/60',
     };
   }
+  if (p === 'whatsapp' || url.includes('whatsapp.com') || url.includes('wa.me')) {
+    return {
+      type: 'whatsapp',
+      label: customLabel || 'Join WhatsApp',
+      icon: FaWhatsapp,
+      color: 'text-[#25d366]',
+      bg: 'frosted-ios-card border-[#25d366]/30 hover:border-[#25d366]/60',
+    };
+  }
   return {
     type: 'website',
     label: customLabel || 'Visit Official Website',
@@ -142,7 +151,6 @@ export default async function CreatorPairPage({
   const maxPairs = isUnlimited ? UNLIMITED_MAX_PAIRS : Math.max(0, Number(creator.max_pairs ?? creator.quotaSettings.freeMaxBots));
   const slotsLeft = isUnlimited ? 999 : Math.max(0, maxPairs - creator.activePairs);
   const safeSocialLink = sanitizeExternalHttpUrl(creator.social_link);
-  const safeChannelLink = sanitizeExternalHttpUrl(creator.channel_link);
   const safeWallpaperUrl = sanitizeExternalHttpUrl(creator.wallpaper_url);
 
   return (
@@ -220,20 +228,6 @@ export default async function CreatorPairPage({
               </a>
             );
           })()}
-
-          {/* Dedicated Official WhatsApp Channel Button */}
-          {safeChannelLink && (
-            <a
-              href={safeChannelLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full h-11 rounded-2xl frosted-mint-card text-[#0b8d70] hover:brightness-98 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-98 shadow-sm"
-            >
-              <FaWhatsapp className="w-4 h-4 text-[#25d366] shrink-0" />
-              <span className="truncate">View Official Channel</span>
-              <ExternalLink className="w-3.5 h-3.5 text-[#0b8d70] shrink-0" />
-            </a>
-          )}
         </section>
 
         <section className="lg:col-span-7 space-y-3.5">
@@ -242,7 +236,6 @@ export default async function CreatorPairPage({
             username={creator.username}
             botTitle={creator.bot_name}
             ownerName={creator.owner_name}
-            channelLink={safeChannelLink}
             slotsLeft={slotsLeft}
           />
         </section>

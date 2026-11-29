@@ -227,20 +227,6 @@ export function PairWidget({
               {slotsFullCard.message}
             </p>
           </div>
-          {slotsFullCard.channelLink && (
-            <div className="pt-1">
-              <a
-                href={slotsFullCard.channelLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full frosted-mint-card text-[#0b8d70] hover:brightness-98 text-xs font-bold transition active:scale-98 shadow-sm"
-              >
-                <FaWhatsapp className="w-3.5 h-3.5 text-[#25d366]" />
-                <span>Official Channel Join Karein</span>
-                <ExternalLink className="w-3 h-3 text-[#0b8d70]" />
-              </a>
-            </div>
-          )}
         </div>
       )}
 
