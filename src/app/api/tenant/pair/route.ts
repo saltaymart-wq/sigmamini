@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabaseClients';
-import { getEffectiveClusterSecret, isValidPhone, normalizePhone, normalizeUsername } from '@/lib/security';
+import { fetchWithClusterSecretFallback, getEffectiveClusterSecret, isValidPhone, normalizePhone, normalizeUsername } from '@/lib/security';
 import {
   computePhoneHmac,
   decryptPhone,
@@ -153,34 +153,37 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const pairRes = await fetch(`${worker.base_url.replace(/\/+$/, '')}/internal/pair-tenant`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-cluster-secret': secret
-      },
-      body: JSON.stringify({
-        secret,
-        phone,
-        force: force || Boolean(existingPhoneRow),
-        creatorId: creatorRecord?.id || null,
-        pendingReferral: refCode || null,
-        tenantConfig: creatorRecord
-          ? {
-              creatorId: creatorRecord.id,
-              username: creatorRecord.username,
-              botName: creatorRecord.bot_name,
-              ownerName: creatorRecord.owner_name,
-              ownerNumber: decryptPhone(creatorRecord.owner_number),
-              menuPicUrl: creatorRecord.menu_pic_url,
-              channelLink: creatorRecord.channel_link,
-              channelJid: creatorRecord.channel_jid,
-              channelName: creatorRecord.bot_name
-            }
-          : null
-      }),
-      signal: AbortSignal.timeout(24000)
-    });
+    const pairRes = await fetchWithClusterSecretFallback(
+      `${worker.base_url.replace(/\/+$/, '')}/internal/pair-tenant`,
+      (clusterSecret) => ({
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-cluster-secret': clusterSecret
+        },
+        body: JSON.stringify({
+          secret: clusterSecret,
+          phone,
+          force: force || Boolean(existingPhoneRow),
+          creatorId: creatorRecord?.id || null,
+          pendingReferral: refCode || null,
+          tenantConfig: creatorRecord
+            ? {
+                creatorId: creatorRecord.id,
+                username: creatorRecord.username,
+                botName: creatorRecord.bot_name,
+                ownerName: creatorRecord.owner_name,
+                ownerNumber: decryptPhone(creatorRecord.owner_number),
+                menuPicUrl: creatorRecord.menu_pic_url,
+                channelLink: creatorRecord.channel_link,
+                channelJid: creatorRecord.channel_jid,
+                channelName: creatorRecord.bot_name
+              }
+            : null
+        }),
+        signal: AbortSignal.timeout(24000)
+      })
+    );
 
     const pairData = await pairRes.json().catch(() => ({}));
     if (!pairRes.ok || !pairData?.pairingCode) {

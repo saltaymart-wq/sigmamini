@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { extractChannelCodeOrJid, getEffectiveClusterSecret } from '@/lib/security';
+import { extractChannelCodeOrJid, fetchWithClusterSecretFallback, getEffectiveClusterSecret } from '@/lib/security';
 import { getConfiguredMainNodes, listAllWorkerNodes } from '@/lib/clusterScheduler';
 
 export async function POST(req: NextRequest) {
@@ -43,19 +43,22 @@ export async function POST(req: NextRequest) {
       if (!pending) return resolve(null);
 
       for (const baseUrl of targets) {
-        fetch(`${baseUrl.replace(/\/+$/, '')}/api/cluster-action`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-cluster-secret': secret
-          },
-          body: JSON.stringify({
-            action: 'resolve_channel',
-            secret,
-            payload: { code: parsed.code }
-          }),
-          signal: AbortSignal.timeout(5500)
-        })
+        fetchWithClusterSecretFallback(
+          `${baseUrl.replace(/\/+$/, '')}/api/cluster-action`,
+          (clusterSecret) => ({
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-cluster-secret': clusterSecret
+            },
+            body: JSON.stringify({
+              action: 'resolve_channel',
+              secret: clusterSecret,
+              payload: { code: parsed.code }
+            }),
+            signal: AbortSignal.timeout(5500)
+          })
+        )
           .then(async (r) => {
             if (!r.ok) return;
             const d = await r.json();

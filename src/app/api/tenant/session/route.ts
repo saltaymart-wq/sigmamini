@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedCreatorFromRequest, getSupabaseAdmin } from '@/lib/supabaseClients';
-import { getEffectiveClusterSecret, isMasterAdminEmail, normalizePhone } from '@/lib/security';
+import { fetchWithClusterSecretFallback, isMasterAdminEmail, normalizePhone } from '@/lib/security';
 import { decryptPhone, getPhoneLookupValues } from '@/lib/cryptoPhone';
 
 export async function POST(req: NextRequest) {
@@ -37,17 +37,19 @@ export async function POST(req: NextRequest) {
         .eq('id', bot.worker_node_id)
         .maybeSingle();
 
-      const secret = getEffectiveClusterSecret();
-      if (worker?.base_url && secret) {
-        await fetch(`${String(worker.base_url).replace(/\/+$/, '')}/internal/session-disconnect`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-cluster-secret': secret
-          },
-          body: JSON.stringify({ secret, phone: plainPhone }),
-          signal: AbortSignal.timeout(5000)
-        }).catch(() => {});
+      if (worker?.base_url) {
+        await fetchWithClusterSecretFallback(
+          `${String(worker.base_url).replace(/\/+$/, '')}/internal/session-disconnect`,
+          (clusterSecret) => ({
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-cluster-secret': clusterSecret
+            },
+            body: JSON.stringify({ secret: clusterSecret, phone: plainPhone }),
+            signal: AbortSignal.timeout(5000)
+          })
+        ).catch(() => {});
       }
     }
 

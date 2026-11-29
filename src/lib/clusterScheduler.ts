@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { getSupabaseAdmin } from './supabaseClients';
-import { getEffectiveClusterSecret, isSafeHttpUrl, LEGACY_LEAKED_CLUSTER_SECRET } from './security';
+import { fetchWithClusterSecretFallback, getEffectiveClusterSecret, isSafeHttpUrl } from './security';
 import { decryptPhone } from './cryptoPhone';
 
 export interface WorkerNodeRecord {
@@ -301,15 +301,18 @@ export async function notifyWorkersRefreshTenant(
 
   await Promise.allSettled(
     (workers || []).map((w) =>
-      fetch(`${String(w.base_url).replace(/\/+$/, '')}/internal/refresh-tenant`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-cluster-secret': secret
-        },
-        body: JSON.stringify({ creatorId, secret, ...(tenantConfig ? { tenantConfig } : {}) }),
-        signal: AbortSignal.timeout(4500)
-      })
+      fetchWithClusterSecretFallback(
+        `${String(w.base_url).replace(/\/+$/, '')}/internal/refresh-tenant`,
+        (clusterSecret) => ({
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-cluster-secret': clusterSecret
+          },
+          body: JSON.stringify({ creatorId, secret: clusterSecret, ...(tenantConfig ? { tenantConfig } : {}) }),
+          signal: AbortSignal.timeout(4500)
+        })
+      )
     )
   );
 }
@@ -469,34 +472,22 @@ export async function reconcileCreatorBotInstances(
   await Promise.all(
     Array.from(groupedPhones.entries()).map(async ([baseUrl, groupBots]) => {
       try {
-        let res = await fetch(`${baseUrl}/internal/check-sessions`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-cluster-secret': secret
-          },
-          body: JSON.stringify({
-            secret,
-            phones: groupBots.map((b) => decryptPhone(b.phone_number))
-          }),
-          signal: AbortSignal.timeout(2500),
-          ...(noStore ? { cache: 'no-store' as const } : { next: { revalidate: 30 } })
-        });
-        if (res.status === 401 && secret !== LEGACY_LEAKED_CLUSTER_SECRET) {
-          res = await fetch(`${baseUrl}/internal/check-sessions`, {
+        const res = await fetchWithClusterSecretFallback(
+          `${baseUrl}/internal/check-sessions`,
+          (clusterSecret) => ({
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'x-cluster-secret': LEGACY_LEAKED_CLUSTER_SECRET
+              'x-cluster-secret': clusterSecret
             },
             body: JSON.stringify({
-              secret: LEGACY_LEAKED_CLUSTER_SECRET,
+              secret: clusterSecret,
               phones: groupBots.map((b) => decryptPhone(b.phone_number))
             }),
             signal: AbortSignal.timeout(2500),
             ...(noStore ? { cache: 'no-store' as const } : { next: { revalidate: 30 } })
-          });
-        }
+          })
+        );
         if (!res.ok) return;
         const json = await res.json().catch(() => null);
         if (json?.booting) return;
@@ -572,15 +563,18 @@ export async function disconnectCreatorBotsOnWorkers(creatorId: string): Promise
       const plainPhone = decryptPhone(b.phone_number);
       const baseUrl = (b.worker_node_id && workerBaseMap.get(b.worker_node_id)) || fallbackWorkerUrl;
       if (!plainPhone || !baseUrl) return Promise.resolve();
-      return fetch(`${baseUrl}/internal/session-disconnect`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-cluster-secret': secret
-        },
-        body: JSON.stringify({ secret, phone: plainPhone }),
-        signal: AbortSignal.timeout(4500)
-      });
+      return fetchWithClusterSecretFallback(
+        `${baseUrl}/internal/session-disconnect`,
+        (clusterSecret) => ({
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-cluster-secret': clusterSecret
+          },
+          body: JSON.stringify({ secret: clusterSecret, phone: plainPhone }),
+          signal: AbortSignal.timeout(4500)
+        })
+      );
     })
   );
 }

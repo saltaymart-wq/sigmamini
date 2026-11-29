@@ -122,34 +122,72 @@ function timingSafeStringMatch(a: string, b: string): boolean {
 export const LEGACY_LEAKED_CLUSTER_SECRET = 'saqib_cluster_secure_mesh_2026';
 export const DEFAULT_ROTATED_CLUSTER_SECRET = 'sigma_mesh_2026_7bfcb2d8488b98db67950d902acb5c4337a17c8717fe8d1e';
 
+export function getClusterSecretCandidates(): string[] {
+  const rawList = [
+    process.env.CLUSTER_SECRET,
+    process.env.MESH_CLUSTER_SECRET,
+    process.env.WORKER_CLUSTER_SECRET,
+    DEFAULT_ROTATED_CLUSTER_SECRET,
+    LEGACY_LEAKED_CLUSTER_SECRET
+  ];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of rawList) {
+    const clean = String(item || '').trim();
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
 export function getEffectiveClusterSecret(): string {
-  const envSecret = (process.env.CLUSTER_SECRET || '').trim();
+  const envSecret = (
+    process.env.CLUSTER_SECRET ||
+    process.env.MESH_CLUSTER_SECRET ||
+    process.env.WORKER_CLUSTER_SECRET ||
+    ''
+  ).trim();
   if (envSecret) {
     return envSecret;
   }
-  return LEGACY_LEAKED_CLUSTER_SECRET;
+  return DEFAULT_ROTATED_CLUSTER_SECRET;
+}
+
+/**
+ * Fetches an internal cluster endpoint and automatically retries with fallback
+ * cluster/mesh/worker secrets if a node returns HTTP 401.
+ */
+export async function fetchWithClusterSecretFallback(
+  url: string,
+  buildInit: (secret: string) => RequestInit
+): Promise<Response> {
+  const secrets = getClusterSecretCandidates();
+  let lastRes: Response | null = null;
+  for (const secret of secrets) {
+    const res = await fetch(url, buildInit(secret));
+    lastRes = res;
+    if (res.status !== 401) {
+      return res;
+    }
+  }
+  return lastRes as Response;
 }
 
 export function verifyClusterSecret(
   candidate: unknown,
-  options?: { allowLegacyEnv?: boolean }
+  _options?: { allowLegacyEnv?: boolean }
 ): boolean {
   const got = String(candidate || '').trim();
   if (!got) return false;
-  if (timingSafeStringMatch(got, getEffectiveClusterSecret())) {
-    return true;
+  let matched = false;
+  for (const valid of getClusterSecretCandidates()) {
+    if (timingSafeStringMatch(got, valid)) {
+      matched = true;
+    }
   }
-  if (timingSafeStringMatch(got, LEGACY_LEAKED_CLUSTER_SECRET)) {
-    return true;
-  }
-  if (timingSafeStringMatch(got, DEFAULT_ROTATED_CLUSTER_SECRET)) {
-    return true;
-  }
-  const rawEnv = (process.env.CLUSTER_SECRET || '').trim();
-  if (rawEnv && timingSafeStringMatch(got, rawEnv)) {
-    return true;
-  }
-  return false;
+  return matched;
 }
 
 export function isMasterAdminEmail(email?: string | null): boolean {
