@@ -4,19 +4,14 @@ import { PairWidget } from '@/components/PairWidget';
 import { getPlatformQuotaConfig, listAllWorkerNodes } from '@/lib/clusterScheduler';
 import { Bot, Sparkles, Users, Layers, Shield, ArrowRight } from 'lucide-react';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 120;
 const PORTAL_HOST = (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sigmamini.vercel.app').replace(/^https?:\/\//i, '').replace(/\/+$/, '');
 
-export default async function HomePage({
-  searchParams
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const sp = await searchParams;
-  const rawRef = String(sp?.refq || sp?.ref || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+export default async function HomePage() {
   let nodesCount = 1;
   let totalCap = 40;
   let quotaSettings = { freeMaxBots: 1, proMaxBots: 8, proReferralsRequired: 15 };
+  let poolWorkers: string[] = [];
 
   try {
     const [nodes, q] = await Promise.all([listAllWorkerNodes(), getPlatformQuotaConfig()]);
@@ -24,6 +19,11 @@ export default async function HomePage({
     if (nodes.length > 0) {
       nodesCount = nodes.length;
       totalCap = nodes.reduce((s, n) => s + (n.max_sessions || 40), 0);
+      poolWorkers = nodes
+        .filter((n) => n.accepting_pairs !== false && n.active_sessions < n.max_sessions)
+        .sort((a, b) => (a.active_sessions - b.active_sessions) || (a.ram_mb - b.ram_mb))
+        .slice(0, 8)
+        .map((n) => n.base_url.replace(/\/+$/, ''));
     }
   } catch {
     // Allow graceful landing render before SQL schema is executed
@@ -64,18 +64,13 @@ export default async function HomePage({
           </Link>
         </div>
 
-        {rawRef && (
-          <div className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300">
-            🎁 Referred by <strong className="font-mono">@{rawRef}</strong> — Neeche apna WhatsApp number pair &amp; connect karein!
-          </div>
-        )}
       </section>
 
       <section className="grid lg:grid-cols-2 gap-6 items-start">
         <PairWidget
           mode="pool"
           botTitle="Public SIGMA MINI Pool"
-          refCode={rawRef}
+          poolWorkers={poolWorkers}
         />
 
         <div className="grid sm:grid-cols-2 gap-4">

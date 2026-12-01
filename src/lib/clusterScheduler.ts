@@ -213,7 +213,7 @@ export async function selectBestWorkerNode(): Promise<WorkerNodeRecord | null> {
   // Prefer nodes with a fresh heartbeat (< 15m), accepting_pairs=true, low RAM, and lowest active sessions
   // so dead/stale active_sessions=0 rows never starve live servers #9..#100.
   const nowMs = Date.now();
-  const FRESH_MS = 15 * 60 * 1000;
+  const FRESH_MS = 25 * 60 * 1000;
   const sorted = [...nodes].sort((a, b) => {
     const aHb = a.last_heartbeat_at ? new Date(a.last_heartbeat_at).getTime() : 0;
     const bHb = b.last_heartbeat_at ? new Date(b.last_heartbeat_at).getTime() : 0;
@@ -226,10 +226,16 @@ export async function selectBestWorkerNode(): Promise<WorkerNodeRecord | null> {
     return (a.active_sessions - b.active_sessions) || (a.ram_mb - b.ram_mb);
   });
 
-  // Live probe top 12 ready candidates + up to 4 unseeded env nodes so newly added servers activate immediately
-  const unseededEnv = sorted.filter((n) => n.id.startsWith('env-') && !n.last_heartbeat_at).slice(0, 4);
+  // Live probe only top 3 fresh candidates (+ up to 2 unseeded env nodes if < 3 fresh) to minimize Vercel Fluid CPU
+  const freshReady = sorted.filter((n) => {
+    const hb = n.last_heartbeat_at ? new Date(n.last_heartbeat_at).getTime() : 0;
+    return hb > 0 && nowMs - hb <= FRESH_MS && n.accepting_pairs !== false;
+  });
+  const unseededEnv = freshReady.length < 3
+    ? sorted.filter((n) => n.id.startsWith('env-') && !n.last_heartbeat_at).slice(0, 2)
+    : [];
   const probeSet = new Map<string, WorkerNodeRecord>();
-  for (const n of [...sorted.slice(0, 12), ...unseededEnv]) {
+  for (const n of [...sorted.slice(0, 3), ...unseededEnv]) {
     probeSet.set(n.base_url, n);
   }
   const probeTargets = Array.from(probeSet.values());
@@ -237,7 +243,7 @@ export async function selectBestWorkerNode(): Promise<WorkerNodeRecord | null> {
     probeTargets.map(async (node) => {
       try {
         const res = await fetch(`${node.base_url.replace(/\/+$/, '')}/health`, {
-          signal: AbortSignal.timeout(3500),
+          signal: AbortSignal.timeout(2500),
           cache: 'no-store'
         });
         if (!res.ok) return null;
@@ -332,7 +338,12 @@ export const DEFAULT_PLATFORM_QUOTA: PlatformQuotaConfig = {
 export const STRICT_MAX_BOTS_PER_CREATOR = 8;
 export const UNLIMITED_MAX_PAIRS = 9999;
 
+let cachedQuotaCfg: { val: PlatformQuotaConfig; exp: number } | null = null;
+
 export async function getPlatformQuotaConfig(): Promise<PlatformQuotaConfig> {
+  if (cachedQuotaCfg && Date.now() < cachedQuotaCfg.exp) {
+    return cachedQuotaCfg.val;
+  }
   try {
     const admin = getSupabaseAdmin();
     const { data, error } = await admin
@@ -352,7 +363,9 @@ export async function getPlatformQuotaConfig(): Promise<PlatformQuotaConfig> {
       Math.min(500, Number(data.pro_referrals_required ?? DEFAULT_PLATFORM_QUOTA.proReferralsRequired))
     );
 
-    return { freeMaxBots, proMaxBots, proReferralsRequired };
+    const out = { freeMaxBots, proMaxBots, proReferralsRequired };
+    cachedQuotaCfg = { val: out, exp: Date.now() + 60000 };
+    return out;
   } catch {
     return { ...DEFAULT_PLATFORM_QUOTA };
   }

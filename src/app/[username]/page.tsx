@@ -10,8 +10,8 @@ import { maskPhone } from '@/lib/cryptoPhone';
 import { ExternalLink, Crown, Sparkles, UserCheck } from 'lucide-react';
 import { FaFacebook, FaTiktok, FaInstagram, FaYoutube, FaGlobe, FaWhatsapp } from 'react-icons/fa6';
 
-// Edge CDN Caching: Fast 10s revalidation for instant disconnect & slot freeing
-export const revalidate = 10;
+// Edge CDN Caching: 60s revalidation cuts Vercel Fluid Compute SSR load by 6x
+export const revalidate = 60;
 
 function resolveSocialBadge(link: string, rawPlatform?: string, customLabel?: string) {
   const p = String(rawPlatform || '').trim().toLowerCase();

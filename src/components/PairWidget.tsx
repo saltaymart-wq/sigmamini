@@ -19,7 +19,8 @@ export function PairWidget({
   channelLink = '',
   slotsLeft,
   refCode = '',
-  disabledReason = ''
+  disabledReason = '',
+  poolWorkers = []
 }: {
   mode: 'tenant' | 'pool';
   username?: string;
@@ -29,6 +30,7 @@ export function PairWidget({
   slotsLeft?: number;
   refCode?: string;
   disabledReason?: string;
+  poolWorkers?: string[];
 }) {
   const [phone, setPhone] = useState('');
   const [resolvedRef, setResolvedRef] = useState(refCode);
@@ -45,7 +47,8 @@ export function PairWidget({
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (!username) return;
+    // Only fetch creator slots client-side if SSR didn't already provide slotsLeft
+    if (!username || slotsLeft !== undefined) return;
     fetch(`/api/creators/${encodeURIComponent(username)}`)
       .then((r) => r.json())
       .then((data) => {
@@ -57,12 +60,16 @@ export function PairWidget({
         }
       })
       .catch(() => {});
-  }, [username]);
+  }, [username, slotsLeft]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const q = new URLSearchParams(window.location.search);
-    const fromUrl = (q.get('refq') || q.get('ref') || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    const rawMatch = window.location.search.match(/[?&]refq?\??=([a-zA-Z0-9_-]{3,24})/i);
+    const fromUrl = (q.get('refq') || q.get('ref') || rawMatch?.[1] || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    if (fromUrl && fromUrl.length >= 3 && fromUrl.length <= 24) {
+      document.cookie = `sigma_ref=${encodeURIComponent(fromUrl)}; max-age=${60 * 60 * 24 * 7}; path=/; samesite=lax`;
+    }
     const m = document.cookie.match(/(?:^|;\s*)sigma_ref=([^;]+)/);
     const fromCookie = m?.[1] ? decodeURIComponent(m[1]).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') : '';
     const candidate = fromUrl || refCode || fromCookie;
@@ -105,6 +112,32 @@ export function PairWidget({
     }
 
     try {
+      // Client-side direct-to-Heroku pairing for Public Pool (bypasses Vercel Fluid Compute!)
+      if (mode === 'pool' && Array.isArray(poolWorkers) && poolWorkers.length > 0) {
+        const refParam = resolvedRef || refCode;
+        for (const baseUrl of poolWorkers.slice(0, 3)) {
+          try {
+            const directUrl = `${baseUrl.replace(/\/+$/, '')}/pair?number=${encodeURIComponent(clean)}&pool=1${force ? '&force=true' : ''}${refParam ? `&refq=${encodeURIComponent(refParam)}` : ''}`;
+            const dRes = await fetch(directUrl, { signal: AbortSignal.timeout(20000) });
+            const dJson = await dRes.json().catch(() => null);
+            if (dRes.status === 409) {
+              setCanForceRetry(true);
+              throw new Error(dJson?.error || `Bot already connected (+${clean}).`);
+            }
+            if (dRes.ok && dJson?.success && dJson?.pairingCode) {
+              const rawCode = String(dJson.pairingCode).replace(/[^A-Za-z0-9]/g, '');
+              setCode(rawCode.match(/.{1,4}/g)?.join('-') || String(dJson.pairingCode));
+              setCleanCode(rawCode);
+              return;
+            }
+          } catch (directErr: unknown) {
+            if (directErr instanceof Error && /already connected/i.test(directErr.message)) {
+              throw directErr;
+            }
+          }
+        }
+      }
+
       const res = await fetch('/api/tenant/pair', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
