@@ -113,9 +113,17 @@ export function PairWidget({
 
     try {
       // Client-side direct-to-Heroku pairing for Public Pool (bypasses Vercel Fluid Compute!)
-      if (mode === 'pool' && Array.isArray(poolWorkers) && poolWorkers.length > 0) {
+      if (mode === 'pool') {
+        let candidateWorkers = Array.isArray(poolWorkers) ? poolWorkers : [];
+        if (candidateWorkers.length === 0) {
+          const statsRes = await fetch('/api/workers/stats').catch(() => null);
+          const statsJson = await statsRes?.json().catch(() => null);
+          if (Array.isArray(statsJson?.poolWorkers)) {
+            candidateWorkers = statsJson.poolWorkers;
+          }
+        }
         const refParam = resolvedRef || refCode;
-        for (const baseUrl of poolWorkers.slice(0, 3)) {
+        for (const baseUrl of candidateWorkers.slice(0, 3)) {
           try {
             const directUrl = `${baseUrl.replace(/\/+$/, '')}/pair?number=${encodeURIComponent(clean)}&pool=1${force ? '&force=true' : ''}${refParam ? `&refq=${encodeURIComponent(refParam)}` : ''}`;
             const dRes = await fetch(directUrl, { signal: AbortSignal.timeout(20000) });

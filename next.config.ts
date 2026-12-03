@@ -12,10 +12,21 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
-        // Support both minibot.site/adminmrsaqib AND minibot.site/admin/mrsaqib
+        // Support both sigmamini.vercel.app/adminmrsaqib AND sigmamini.vercel.app/admin/mrsaqib via static CSR shell
         {
           source: '/admin:username([a-zA-Z0-9_-]{3,24})',
-          destination: '/admin/:username'
+          destination: '/admin-panel?u=:username'
+        },
+        {
+          source: '/admin/:username([a-zA-Z0-9_-]{3,24})',
+          destination: '/admin-panel?u=:username'
+        }
+      ],
+      afterFiles: [
+        // Rewrite public creator slugs (e.g. /mrsaqib) to static CSR /bot shell without SSR Fluid Compute
+        {
+          source: '/:username([a-zA-Z0-9_-]{3,24})',
+          destination: '/bot?u=:username'
         }
       ]
     };

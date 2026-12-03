@@ -3,7 +3,7 @@ import {
   getBackendBaseUrl,
   normalizePhoneDigits,
 } from '../../../lib/serverBackend';
-import { selectBestWorkerNode } from '@/lib/clusterScheduler';
+import { listAllWorkerNodes, selectBestWorkerNode } from '@/lib/clusterScheduler';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 25;
@@ -48,95 +48,136 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  let baseUrl = getBackendBaseUrl();
+  const candidates: string[] = [];
+  const pushCandidate = (raw?: string | null) => {
+    const clean = String(raw || '').trim().replace(/\/+$/, '');
+    if (clean && !candidates.includes(clean)) candidates.push(clean);
+  };
+
   try {
     const bestWorker = await selectBestWorkerNode();
-    if (bestWorker?.base_url) {
-      baseUrl = bestWorker.base_url.replace(/\/+$/, '');
-    }
+    if (bestWorker?.base_url) pushCandidate(bestWorker.base_url);
   } catch {
-    // Graceful fallback to configured SIGMA_BACKEND_URL
+    // Graceful fallback
   }
-
-  const backendHost = new URL(baseUrl).host;
-  const query = `/pair?number=${encodeURIComponent(cleanNumber)}${force ? '&force=true' : ''}${cleanRef ? `&refq=${encodeURIComponent(cleanRef)}` : ''}`;
-  const t0 = performance.now();
-
   try {
-    const upstreamRes = await fetch(`${baseUrl}${query}`, {
-      method: 'GET',
-      cache: 'no-store',
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': 'SigmaMini-NextFrontend/1.0',
-      },
-      signal: AbortSignal.timeout(22000),
-    });
+    const allWorkers = await listAllWorkerNodes();
+    for (const w of allWorkers) {
+      if (w.accepting_pairs && w.active_sessions < w.max_sessions) {
+        pushCandidate(w.base_url);
+      }
+      if (candidates.length >= 4) break;
+    }
+  } catch {}
+  pushCandidate(getBackendBaseUrl());
 
-    const pingMs = Math.max(1, Math.round(performance.now() - t0));
-    const data = (await upstreamRes.json().catch(() => null)) as UpstreamPairResponse | null;
-    const pairingCode = data?.pairingCode || data?.code || undefined;
-    const isConflictConnected = upstreamRes.status === 409;
+  const query = `/pair?number=${encodeURIComponent(cleanNumber)}${force ? '&force=true' : ''}${cleanRef ? `&refq=${encodeURIComponent(cleanRef)}` : ''}`;
+  let lastErrorPayload: { status: number; body: Record<string, unknown> } | null = null;
 
-    if (upstreamRes.ok && data?.success && pairingCode) {
-      return NextResponse.json(
-        {
-          success: true,
-          number: String(data.number || cleanNumber),
-          pairingCode: String(pairingCode),
-          instructions:
-            data.instructions ||
-            'Enter this 8-digit code in WhatsApp > Linked Devices > Link with phone number',
+  for (const baseUrl of candidates.slice(0, 4)) {
+    const backendHost = new URL(baseUrl).host;
+    const t0 = performance.now();
+    try {
+      const upstreamRes = await fetch(`${baseUrl}${query}`, {
+        method: 'GET',
+        cache: 'no-store',
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'SigmaMini-NextFrontend/1.0',
+        },
+        signal: AbortSignal.timeout(18000),
+      });
+
+      const pingMs = Math.max(1, Math.round(performance.now() - t0));
+      const data = (await upstreamRes.json().catch(() => null)) as UpstreamPairResponse | null;
+      const pairingCode = data?.pairingCode || data?.code || undefined;
+      const isConflictConnected = upstreamRes.status === 409;
+
+      if (upstreamRes.ok && data?.success && pairingCode) {
+        return NextResponse.json(
+          {
+            success: true,
+            number: String(data.number || cleanNumber),
+            pairingCode: String(pairingCode),
+            instructions:
+              data.instructions ||
+              'Enter this 8-digit code in WhatsApp > Linked Devices > Link with phone number',
+            pingMs,
+            backendHost,
+          },
+          {
+            status: 200,
+            headers: { 'Cache-Control': 'no-store' },
+          }
+        );
+      }
+
+      const upstreamErr =
+        data?.error ||
+        data?.message ||
+        `Backend returned HTTP ${upstreamRes.status}`;
+
+      if (isConflictConnected || upstreamRes.status === 400 || upstreamRes.status === 429) {
+        return NextResponse.json(
+          {
+            success: false,
+            number: cleanNumber,
+            alreadyConnected: isConflictConnected,
+            canForceRepair: isConflictConnected,
+            statusCode: upstreamRes.status,
+            error: upstreamErr,
+            pingMs,
+            backendHost,
+          },
+          {
+            status: upstreamRes.status,
+            headers: { 'Cache-Control': 'no-store' },
+          }
+        );
+      }
+
+      lastErrorPayload = {
+        status: upstreamRes.status >= 400 ? upstreamRes.status : 502,
+        body: {
+          success: false,
+          number: cleanNumber,
+          alreadyConnected: false,
+          canForceRepair: false,
+          statusCode: upstreamRes.status,
+          error: upstreamErr,
           pingMs,
           backendHost,
         },
-        {
-          status: 200,
-          headers: { 'Cache-Control': 'no-store' },
-        }
-      );
-    }
+      };
+    } catch (err) {
+      const message =
+        err instanceof Error && err.name === 'TimeoutError'
+          ? 'Backend pairing request timed out. Please retry.'
+          : err instanceof Error
+          ? err.message
+          : 'Unable to reach SIGMA MINI backend.';
 
-    const upstreamErr =
-      data?.error ||
-      data?.message ||
-      `Backend returned HTTP ${upstreamRes.status}`;
-
-    return NextResponse.json(
-      {
-        success: false,
-        number: cleanNumber,
-        alreadyConnected: isConflictConnected,
-        canForceRepair: isConflictConnected,
-        statusCode: upstreamRes.status,
-        error: upstreamErr,
-        pingMs,
-        backendHost,
-      },
-      {
-        status: upstreamRes.status >= 400 ? upstreamRes.status : 502,
-        headers: { 'Cache-Control': 'no-store' },
-      }
-    );
-  } catch (err) {
-    const message =
-      err instanceof Error && err.name === 'TimeoutError'
-        ? 'Backend pairing request timed out. Please retry.'
-        : err instanceof Error
-        ? err.message
-        : 'Unable to reach SIGMA MINI backend.';
-
-    return NextResponse.json(
-      {
-        success: false,
-        number: cleanNumber,
-        error: message,
-        backendHost,
-      },
-      {
+      lastErrorPayload = {
         status: 504,
-        headers: { 'Cache-Control': 'no-store' },
-      }
-    );
+        body: {
+          success: false,
+          number: cleanNumber,
+          error: message,
+          backendHost,
+        },
+      };
+    }
   }
+
+  return NextResponse.json(
+    lastErrorPayload?.body || {
+      success: false,
+      number: cleanNumber,
+      error: 'All SIGMA MINI workers failed to generate pairing code. Please retry.',
+    },
+    {
+      status: lastErrorPayload?.status || 502,
+      headers: { 'Cache-Control': 'no-store' },
+    }
+  );
 }

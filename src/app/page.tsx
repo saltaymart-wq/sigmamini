@@ -1,33 +1,55 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { PortalShell } from '@/components/PortalShell';
 import { PairWidget } from '@/components/PairWidget';
-import { getPlatformQuotaConfig, listAllWorkerNodes } from '@/lib/clusterScheduler';
 import { Bot, Sparkles, Users, Layers, Shield, ArrowRight } from 'lucide-react';
 
-export const revalidate = 120;
-const PORTAL_HOST = (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sigmamini.vercel.app').replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+const PORTAL_HOST = (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sigmamini.vercel.app')
+  .replace(/^https?:\/\//i, '')
+  .replace(/\/+$/, '');
 
-export default async function HomePage() {
-  let nodesCount = 1;
-  let totalCap = 40;
-  let quotaSettings = { freeMaxBots: 1, proMaxBots: 8, proReferralsRequired: 15 };
-  let poolWorkers: string[] = [];
+export default function HomePage() {
+  const [nodesCount, setNodesCount] = useState(28);
+  const [totalCap, setTotalCap] = useState(1120);
+  const [quotaSettings, setQuotaSettings] = useState({
+    freeMaxBots: 1,
+    proMaxBots: 8,
+    proReferralsRequired: 15
+  });
+  const [poolWorkers, setPoolWorkers] = useState<string[]>([]);
 
-  try {
-    const [nodes, q] = await Promise.all([listAllWorkerNodes(), getPlatformQuotaConfig()]);
-    quotaSettings = q;
-    if (nodes.length > 0) {
-      nodesCount = nodes.length;
-      totalCap = nodes.reduce((s, n) => s + (n.max_sessions || 40), 0);
-      poolWorkers = nodes
-        .filter((n) => n.accepting_pairs !== false && n.active_sessions < n.max_sessions)
-        .sort((a, b) => (a.active_sessions - b.active_sessions) || (a.ram_mb - b.ram_mb))
-        .slice(0, 8)
-        .map((n) => n.base_url.replace(/\/+$/, ''));
-    }
-  } catch {
-    // Allow graceful landing render before SQL schema is executed
-  }
+  useEffect(() => {
+    let active = true;
+    fetch('/api/workers/stats')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data?.success) return;
+        if (typeof data.totalNodes === 'number' && data.totalNodes > 0) {
+          setNodesCount(data.totalNodes);
+        }
+        if (typeof data.totalCapacity === 'number' && data.totalCapacity > 0) {
+          setTotalCap(data.totalCapacity);
+        }
+        if (data.quotaSettings) {
+          setQuotaSettings({
+            freeMaxBots: Number(data.quotaSettings.freeMaxBots ?? 1),
+            proMaxBots: Number(data.quotaSettings.proMaxBots ?? 8),
+            proReferralsRequired: Number(data.quotaSettings.proReferralsRequired ?? 15)
+          });
+        }
+        if (Array.isArray(data.poolWorkers)) {
+          setPoolWorkers(data.poolWorkers.filter((u: unknown) => typeof u === 'string'));
+        }
+      })
+      .catch(() => {
+        // Keep clean defaults if offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <PortalShell>
@@ -63,7 +85,6 @@ export default async function HomePage() {
             <span>Creator Admin Dashboard</span>
           </Link>
         </div>
-
       </section>
 
       <section className="grid lg:grid-cols-2 gap-6 items-start">

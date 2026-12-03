@@ -55,14 +55,8 @@ export async function GET(
       return NextResponse.json({ success: false, error: 'Bot page not found.' }, { status: 404 });
     }
 
-    const [liveBots, quotaSettings] = await Promise.all([
-      reconcileCreatorBotInstances(creator.id),
-      getPlatformQuotaConfig()
-    ]);
-    const activeCount = liveBots.length;
-    const { isPro, isUnlimited, maxPairs: effectiveMaxPairs } = getEffectiveCreatorQuota(creator, quotaSettings);
-
     const wantsPrivate = req.nextUrl.searchParams.get('private') === '1';
+
     if (wantsPrivate) {
       const authUser = await getAuthenticatedCreatorFromRequest(req.headers.get('authorization'));
       const isAuthorized = Boolean(
@@ -72,7 +66,9 @@ export async function GET(
         return NextResponse.json({ success: false, error: 'Unauthorized dashboard access.' }, { status: 403 });
       }
 
-      const [{ data: bots }, { data: refs }] = await Promise.all([
+      const [liveBots, quotaSettings, { data: bots }, { data: refs }] = await Promise.all([
+        reconcileCreatorBotInstances(creator.id),
+        getPlatformQuotaConfig(),
         admin
           .from('bot_instances')
           .select('id, phone_number, worker_node_id, status, last_connected_at, created_at')
@@ -85,34 +81,56 @@ export async function GET(
           .order('verified_at', { ascending: false })
           .limit(30)
       ]);
+      const activeCount = liveBots.length;
+      const { isPro, isUnlimited, maxPairs: effectiveMaxPairs } = getEffectiveCreatorQuota(creator, quotaSettings);
 
-      return NextResponse.json({
-        success: true,
-        quotaSettings,
-        creator: {
-          ...creator,
-          owner_number: decryptPhone(creator.owner_number),
-          social_platform: creator.social_platform || 'website',
-          social_link: creator.social_link || '',
-          social_label: creator.social_label || '',
-          wallpaper_url: creator.wallpaper_url || '',
-          plan: isPro ? 'pro' : creator.plan,
-          is_unlimited: isUnlimited,
-          max_pairs: effectiveMaxPairs,
-          activePairs: activeCount || 0
+      return NextResponse.json(
+        {
+          success: true,
+          quotaSettings,
+          creator: {
+            ...creator,
+            owner_number: decryptPhone(creator.owner_number),
+            social_platform: creator.social_platform || 'website',
+            social_link: creator.social_link || '',
+            social_label: creator.social_label || '',
+            wallpaper_url: creator.wallpaper_url || '',
+            plan: isPro ? 'pro' : creator.plan,
+            is_unlimited: isUnlimited,
+            max_pairs: effectiveMaxPairs,
+            activePairs: activeCount || 0
+          },
+          bots: (bots || []).map((b) => ({
+            ...b,
+            maskedPhone: maskPhone(b.phone_number)
+          })),
+          referrals: (refs || []).map((r) => ({
+            id: r.id,
+            maskedPhone: maskPhone(r.referred_phone),
+            botSource: r.bot_source,
+            verifiedAt: r.verified_at
+          }))
         },
-        bots: (bots || []).map((b) => ({
-          ...b,
-          maskedPhone: maskPhone(b.phone_number)
-        })),
-        referrals: (refs || []).map((r) => ({
-          id: r.id,
-          maskedPhone: maskPhone(r.referred_phone),
-          botSource: r.bot_source,
-          verifiedAt: r.verified_at
-        }))
-      });
+        { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+      );
     }
+
+    // Fast DB-only projection for public CSR view (zero external Heroku probes + CDN cached 60s)
+    const [{ data: publicBotRows }, quotaSettings] = await Promise.all([
+      admin
+        .from('bot_instances')
+        .select('id, phone_number, status, updated_at')
+        .eq('creator_id', creator.id)
+        .in('status', ['pairing', 'connected']),
+      getPlatformQuotaConfig()
+    ]);
+
+    const staleCutoffMs = Date.now() - 75 * 1000;
+    const liveBots = (publicBotRows || []).filter(
+      (b) => b.status !== 'pairing' || new Date(b.updated_at).getTime() >= staleCutoffMs
+    );
+    const activeCount = liveBots.length;
+    const { isPro, isUnlimited, maxPairs: effectiveMaxPairs } = getEffectiveCreatorQuota(creator, quotaSettings);
 
     // Strict public projection (cached at Vercel Edge CDN for 60s to prevent Fluid Compute CPU consumption)
     return NextResponse.json(
@@ -135,7 +153,7 @@ export async function GET(
           verified_referrals_count: creator.verified_referrals_count,
           activePairs: activeCount || 0
         },
-        liveBots: (liveBots || []).map((b) => ({
+        liveBots: liveBots.map((b) => ({
           id: b.id,
           maskedPhone: maskPhone(b.phone_number),
           status: b.status
@@ -144,7 +162,7 @@ export async function GET(
       },
       {
         headers: {
-          'Cache-Control': 'no-store, max-age=0'
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=180'
         }
       }
     );

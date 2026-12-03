@@ -98,18 +98,20 @@ export async function POST(req: NextRequest) {
         }, { status: 403 });
       }
 
-      // Reconcile against live worker sockets so disconnected WhatsApp sessions release slot immediately
-      const activeList = await reconcileCreatorBotInstances(c.id);
-      const alreadyOwnedSamePhone = activeList.some((b) => decryptPhone(b.phone_number) === phone);
+      // Only reconcile against live worker sockets when non-unlimited quota might block pairing
+      if (!isUnlimited) {
+        const activeList = await reconcileCreatorBotInstances(c.id);
+        const alreadyOwnedSamePhone = activeList.some((b) => decryptPhone(b.phone_number) === phone);
 
-      if (!alreadyOwnedSamePhone && !isUnlimited && activeList.length >= allowedPairs) {
-        return NextResponse.json({
-          success: false,
-          code: 'QUOTA_EXCEEDED',
-          slotsFull: true,
-          channelLink: c.channel_link || '',
-          error: `${c.bot_name || c.username} ke tamam bot slots filhal occupied hain. Naye slots khali hone par dobara check karein ya bot owner (${c.owner_name || c.username}) se rabta karein.`
-        }, { status: 403 });
+        if (!alreadyOwnedSamePhone && activeList.length >= allowedPairs) {
+          return NextResponse.json({
+            success: false,
+            code: 'QUOTA_EXCEEDED',
+            slotsFull: true,
+            channelLink: c.channel_link || '',
+            error: `${c.bot_name || c.username} ke tamam bot slots filhal occupied hain. Naye slots khali hone par dobara check karein ya bot owner (${c.owner_name || c.username}) se rabta karein.`
+          }, { status: 403 });
+        }
       }
     }
 

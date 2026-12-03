@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect, useCallback, use } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { PortalShell } from '@/components/PortalShell';
 import { ImageKitUploader } from '@/components/ImageKitUploader';
+import { resolveAdminSlugFromLocation } from '@/lib/clientHelpers';
 import { getSupabaseBrowser, getFreshSession, resolveCreatorUsernameForUser, fetchWithFreshAuth } from '@/lib/supabaseClients';
 import { Copy, Check, Crown, Sparkles, Trash2, Loader2, Save, RefreshCw, ExternalLink, Lock, Image as ImageIcon, X, Settings, LayoutDashboard, Infinity as InfinityIcon, Globe, LogOut } from 'lucide-react';
 import { FaFacebook, FaTiktok, FaInstagram, FaYoutube, FaGlobe, FaWhatsapp } from 'react-icons/fa6';
@@ -46,14 +47,15 @@ interface RefItem {
   verifiedAt: string;
 }
 
-export default function CreatorAdminPage({
-  params
-}: {
-  params: Promise<{ username: string }>;
-}) {
+export default function CreatorAdminPage() {
   const router = useRouter();
-  const resolved = use(params);
-  const slug = String(resolved.username || '').toLowerCase().replace(/^admin/i, '');
+  const [slug, setSlug] = useState('');
+  const [slugResolved, setSlugResolved] = useState(false);
+
+  useEffect(() => {
+    setSlug(resolveAdminSlugFromLocation());
+    setSlugResolved(true);
+  }, []);
 
   const [loading, setLoading] = useState(true);
   const [authRequired, setAuthRequired] = useState(false);
@@ -89,6 +91,7 @@ export default function CreatorAdminPage({
   const [quotaSettings, setQuotaSettings] = useState({ freeMaxBots: 1, proMaxBots: 8, proReferralsRequired: 15 });
 
   const loadDashboard = useCallback(async () => {
+    if (!slugResolved) return;
     setLoading(true);
     setError('');
     try {
@@ -104,7 +107,16 @@ export default function CreatorAdminPage({
       const resolvedOwner = await resolveCreatorUsernameForUser(supabase, session.user);
       setLoggedInSlug(resolvedOwner);
 
-      const res = await fetchWithFreshAuth(`/api/creators/${encodeURIComponent(slug)}?private=1`);
+      const effectiveSlug = slug || resolvedOwner || '';
+      if (!effectiveSlug) {
+        setError('Invalid admin panel URL.');
+        return;
+      }
+      if (!slug && resolvedOwner) {
+        setSlug(resolvedOwner);
+      }
+
+      const res = await fetchWithFreshAuth(`/api/creators/${encodeURIComponent(effectiveSlug)}?private=1`);
       if (!res) {
         setAuthRequired(true);
         return;
@@ -147,7 +159,7 @@ export default function CreatorAdminPage({
     } finally {
       setLoading(false);
     }
-  }, [slug]);
+  }, [slug, slugResolved]);
 
   useEffect(() => {
     try {

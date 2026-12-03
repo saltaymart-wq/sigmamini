@@ -1,17 +1,38 @@
-import { cache } from 'react';
-import { notFound } from 'next/navigation';
-import type { Metadata } from 'next';
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { PortalShell } from '@/components/PortalShell';
 import { PairWidget } from '@/components/PairWidget';
-import { getSupabaseAdmin } from '@/lib/supabaseClients';
-import { getEffectiveCreatorQuota, getPlatformQuotaConfig, reconcileCreatorBotInstances, UNLIMITED_MAX_PAIRS } from '@/lib/clusterScheduler';
-import { normalizeUsername, RESERVED_SLUGS, sanitizeExternalHttpUrl } from '@/lib/security';
-import { maskPhone } from '@/lib/cryptoPhone';
-import { ExternalLink, Crown, Sparkles, UserCheck } from 'lucide-react';
+import { resolveBotUsernameFromLocation, sanitizeClientHttpUrl } from '@/lib/clientHelpers';
+import { ExternalLink, Crown, Sparkles, UserCheck, Bot, Loader2 } from 'lucide-react';
 import { FaFacebook, FaTiktok, FaInstagram, FaYoutube, FaGlobe, FaWhatsapp } from 'react-icons/fa6';
 
-// Edge CDN Caching: 60s revalidation cuts Vercel Fluid Compute SSR load by 6x
-export const revalidate = 60;
+const UNLIMITED_MAX_PAIRS = 9999;
+
+interface PublicCreatorPayload {
+  username: string;
+  bot_name: string;
+  owner_name: string;
+  menu_pic_url: string;
+  channel_link: string;
+  channel_name?: string;
+  social_platform?: string;
+  social_link?: string;
+  social_label?: string;
+  wallpaper_url?: string;
+  plan: string;
+  is_unlimited?: boolean;
+  max_pairs: number;
+  verified_referrals_count: number;
+  activePairs: number;
+}
+
+interface LiveBotBadge {
+  id: string;
+  maskedPhone: string;
+  status: string;
+}
 
 function resolveSocialBadge(link: string, rawPlatform?: string, customLabel?: string) {
   const p = String(rawPlatform || '').trim().toLowerCase();
@@ -23,7 +44,7 @@ function resolveSocialBadge(link: string, rawPlatform?: string, customLabel?: st
       label: customLabel || 'Follow on Facebook',
       icon: FaFacebook,
       color: 'text-[#1877f2]',
-      bg: 'frosted-ios-card border-[#1877f2]/30 hover:border-[#1877f2]/60',
+      bg: 'frosted-ios-card border-[#1877f2]/30 hover:border-[#1877f2]/60'
     };
   }
   if (p === 'tiktok' || url.includes('tiktok.com')) {
@@ -32,7 +53,7 @@ function resolveSocialBadge(link: string, rawPlatform?: string, customLabel?: st
       label: customLabel || 'Follow on TikTok',
       icon: FaTiktok,
       color: 'text-[#000000] dark:text-white',
-      bg: 'frosted-ios-card border-black/20 hover:border-black/40',
+      bg: 'frosted-ios-card border-black/20 hover:border-black/40'
     };
   }
   if (p === 'instagram' || url.includes('instagram.com') || url.includes('instagr.am')) {
@@ -41,7 +62,7 @@ function resolveSocialBadge(link: string, rawPlatform?: string, customLabel?: st
       label: customLabel || 'Follow on Instagram',
       icon: FaInstagram,
       color: 'text-[#e1306c]',
-      bg: 'frosted-ios-card border-[#e1306c]/30 hover:border-[#e1306c]/60',
+      bg: 'frosted-ios-card border-[#e1306c]/30 hover:border-[#e1306c]/60'
     };
   }
   if (p === 'youtube' || url.includes('youtube.com') || url.includes('youtu.be')) {
@@ -50,7 +71,7 @@ function resolveSocialBadge(link: string, rawPlatform?: string, customLabel?: st
       label: customLabel || 'Watch on YouTube',
       icon: FaYoutube,
       color: 'text-[#ff0000]',
-      bg: 'frosted-ios-card border-[#ff0000]/30 hover:border-[#ff0000]/60',
+      bg: 'frosted-ios-card border-[#ff0000]/30 hover:border-[#ff0000]/60'
     };
   }
   if (p === 'whatsapp' || url.includes('whatsapp.com') || url.includes('wa.me')) {
@@ -59,7 +80,7 @@ function resolveSocialBadge(link: string, rawPlatform?: string, customLabel?: st
       label: customLabel || 'Join WhatsApp',
       icon: FaWhatsapp,
       color: 'text-[#25d366]',
-      bg: 'frosted-ios-card border-[#25d366]/30 hover:border-[#25d366]/60',
+      bg: 'frosted-ios-card border-[#25d366]/30 hover:border-[#25d366]/60'
     };
   }
   return {
@@ -67,100 +88,112 @@ function resolveSocialBadge(link: string, rawPlatform?: string, customLabel?: st
     label: customLabel || 'Visit Official Website',
     icon: FaGlobe,
     color: 'text-[#226bff]',
-    bg: 'frosted-ios-card border-[#226bff]/30 hover:border-[#226bff]/60',
+    bg: 'frosted-ios-card border-[#226bff]/30 hover:border-[#226bff]/60'
   };
 }
 
-const loadPublicCreator = cache(async function loadPublicCreator(rawSlug: string) {
-  if (!rawSlug || rawSlug.includes('.')) return null;
-  const username = normalizeUsername(rawSlug);
-  if (!username || RESERVED_SLUGS.has(username)) return null;
-  const admin = getSupabaseAdmin();
+export default function BotPage() {
+  const [loading, setLoading] = useState(true);
+  const [notFoundState, setNotFoundState] = useState(false);
+  const [creator, setCreator] = useState<PublicCreatorPayload | null>(null);
+  const [liveBots, setLiveBots] = useState<LiveBotBadge[]>([]);
+  const [quotaSettings, setQuotaSettings] = useState({
+    freeMaxBots: 1,
+    proMaxBots: 8,
+    proReferralsRequired: 15
+  });
 
-  let { data: creator, error: creatorErr } = await admin
-    .from('creators')
-    .select('id, username, bot_name, owner_name, menu_pic_url, channel_link, channel_name, plan, max_pairs, is_unlimited, verified_referrals_count, is_suspended, social_platform, social_link, social_label, wallpaper_url')
-    .eq('username', username)
-    .maybeSingle();
+  useEffect(() => {
+    let active = true;
+    const username = resolveBotUsernameFromLocation();
+    if (!username || username.length < 3 || username.length > 24) {
+      setNotFoundState(true);
+      setLoading(false);
+      return;
+    }
 
-  if (creatorErr && /column.*does not exist/i.test(creatorErr.message)) {
-    const fallbackRes = await admin
-      .from('creators')
-      .select('id, username, bot_name, owner_name, menu_pic_url, channel_link, channel_name, plan, max_pairs, verified_referrals_count, is_suspended')
-      .eq('username', username)
-      .maybeSingle();
-    creator = fallbackRes.data ? {
-      ...fallbackRes.data,
-      is_unlimited: false,
-      social_platform: 'website',
-      social_link: '',
-      social_label: '',
-      wallpaper_url: ''
-    } : null;
+    fetch(`/api/creators/${encodeURIComponent(username)}`)
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return res.json().catch(() => null);
+      })
+      .then((json) => {
+        if (!active) return;
+        if (!json?.success || !json?.creator) {
+          setNotFoundState(true);
+          document.title = 'Bot Not Found — SIGMA MINI';
+          return;
+        }
+        const c = json.creator as PublicCreatorPayload;
+        setCreator(c);
+        setLiveBots(Array.isArray(json.liveBots) ? json.liveBots : []);
+        if (json.quotaSettings) {
+          setQuotaSettings({
+            freeMaxBots: Number(json.quotaSettings.freeMaxBots ?? 1),
+            proMaxBots: Number(json.quotaSettings.proMaxBots ?? 8),
+            proReferralsRequired: Number(json.quotaSettings.proReferralsRequired ?? 15)
+          });
+        }
+        document.title = `${c.bot_name || c.username} — Hosted by ${c.owner_name || c.username}`;
+      })
+      .catch(() => {
+        if (active) setNotFoundState(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (loading) {
+    return (
+      <PortalShell showCreateCta={false}>
+        <div className="py-24 text-center">
+          <Loader2 className="w-8 h-8 text-[#0b8d70] animate-spin mx-auto mb-3" />
+          <p className="text-xs font-semibold text-[#5c708e]">Loading WhatsApp Bot Portal...</p>
+        </div>
+      </PortalShell>
+    );
   }
 
-  if (!creator || creator.is_suspended) return null;
+  if (notFoundState || !creator) {
+    return (
+      <PortalShell>
+        <div className="max-w-md mx-auto py-16 text-center frosted-ios-card rounded-[28px] p-8 space-y-4">
+          <div className="w-14 h-14 rounded-2xl frosted-mint-card flex items-center justify-center mx-auto">
+            <Bot className="w-7 h-7 text-[#0b8d70]" />
+          </div>
+          <h1 className="text-xl font-black text-[#141d30]">Bot Page Not Found</h1>
+          <p className="text-xs text-[#5c708e] leading-relaxed">
+            Yeh bot username mojood nahi hai ya suspend ho chuka hai. Aap apna khud ka branded WhatsApp Mini Bot abhi bana sakte hain!
+          </p>
+          <Link
+            href="/create"
+            className="cta-liquid-btn inline-flex items-center justify-center gap-2 px-6 h-11 rounded-2xl text-xs font-extrabold text-white"
+          >
+            Create Your Own Bot
+          </Link>
+        </div>
+      </PortalShell>
+    );
+  }
 
-  const [liveBots, quotaSettings] = await Promise.all([
-    reconcileCreatorBotInstances(creator.id, { noStore: false, probeWorkers: false }),
-    getPlatformQuotaConfig()
-  ]);
-  const { isPro, isUnlimited, maxPairs } = getEffectiveCreatorQuota(creator, quotaSettings);
-
-  return {
-    ...creator,
-    bot_name: creator.bot_name || creator.username,
-    owner_name: creator.owner_name || creator.username,
-    plan: isPro ? 'pro' : creator.plan,
-    is_unlimited: isUnlimited,
-    max_pairs: maxPairs,
-    activePairs: liveBots.length,
-    liveBots: liveBots.map((b) => ({
-      id: b.id,
-      maskedPhone: maskPhone(b.phone_number),
-      status: b.status
-    })),
-    quotaSettings
-  };
-});
-
-export async function generateMetadata({
-  params
-}: {
-  params: Promise<{ username: string }>;
-}): Promise<Metadata> {
-  const { username } = await params;
-  const creator = await loadPublicCreator(username).catch(() => null);
-  if (!creator) return { title: 'Bot Not Found — SIGMA MINI' };
-  return {
-    title: `${creator.bot_name} — Hosted by ${creator.owner_name}`,
-    description: `Pair your WhatsApp with ${creator.bot_name} (${creator.owner_name}) on SIGMA MINI cloud.`,
-    openGraph: {
-      title: creator.bot_name,
-      description: `Hosted WhatsApp Bot by @${creator.username}`,
-      images: creator.menu_pic_url ? [{ url: creator.menu_pic_url }] : undefined
-    }
-  };
-}
-
-export default async function CreatorPairPage({
-  params
-}: {
-  params: Promise<{ username: string }>;
-}) {
-  const { username } = await params;
-  const creator = await loadPublicCreator(username).catch(() => null);
-  if (!creator) notFound();
-
+  const botName = creator.bot_name || creator.username;
+  const ownerName = creator.owner_name || creator.username;
   const isPro = creator.plan === 'pro';
   const isUnlimited = Boolean(creator.is_unlimited || creator.max_pairs >= UNLIMITED_MAX_PAIRS);
-  const maxPairs = isUnlimited ? UNLIMITED_MAX_PAIRS : Math.max(0, Number(creator.max_pairs ?? creator.quotaSettings.freeMaxBots));
+  const maxPairs = isUnlimited
+    ? UNLIMITED_MAX_PAIRS
+    : Math.max(0, Number(creator.max_pairs ?? quotaSettings.freeMaxBots));
   const slotsLeft = isUnlimited ? 999 : Math.max(0, maxPairs - creator.activePairs);
-  const safeSocialLink = sanitizeExternalHttpUrl(creator.social_link);
-  const safeWallpaperUrl = sanitizeExternalHttpUrl(creator.wallpaper_url);
+  const safeSocialLink = sanitizeClientHttpUrl(creator.social_link);
+  const safeWallpaperUrl = sanitizeClientHttpUrl(creator.wallpaper_url);
 
   return (
-    <PortalShell brandName={creator.bot_name} showCreateCta={false}>
+    <PortalShell brandName={botName} showCreateCta={false}>
       {safeWallpaperUrl && (
         <div
           className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat pointer-events-none transition-all duration-700"
@@ -177,12 +210,12 @@ export default async function CreatorPairPage({
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={creator.menu_pic_url}
-                alt={creator.bot_name}
+                alt={botName}
                 className="w-16 h-16 sm:w-20 sm:h-20 rounded-[20px] object-cover border-2 border-white shadow-md shrink-0"
               />
             ) : (
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-[20px] sigma-brand-mark flex items-center justify-center text-xl font-black text-white shrink-0">
-                {(creator.bot_name || creator.username || 'BT').slice(0, 2).toUpperCase()}
+                {(botName || creator.username || 'BT').slice(0, 2).toUpperCase()}
               </div>
             )}
             <div className="min-w-0">
@@ -196,10 +229,10 @@ export default async function CreatorPairPage({
                     : `FREE · ${creator.activePairs}/${maxPairs} ${maxPairs === 1 ? 'Slot' : 'Slots'}`}
                 </span>
               </div>
-              <h1 className="text-xl font-black text-[#141d30] truncate">{creator.bot_name}</h1>
+              <h1 className="text-xl font-black text-[#141d30] truncate">{botName}</h1>
               <p className="text-xs text-[#526582] flex items-center gap-1 truncate">
                 <UserCheck className="w-3.5 h-3.5 text-[#0ec89c] shrink-0" />
-                <span>by <strong className="text-[#141d30]">{creator.owner_name}</strong></span>
+                <span>by <strong className="text-[#141d30]">{ownerName}</strong></span>
               </p>
             </div>
           </div>
@@ -229,11 +262,11 @@ export default async function CreatorPairPage({
               </span>
             </div>
 
-            {creator.liveBots.length === 0 ? (
+            {liveBots.length === 0 ? (
               <p className="text-[11.5px] text-[#5c708e]">Abhi koi bot connected nahi hai · Slots khali hain.</p>
             ) : (
               <div className="space-y-1.5">
-                {creator.liveBots.map((b: { id: string; maskedPhone: string; status: string }) => (
+                {liveBots.map((b) => (
                   <div
                     key={b.id}
                     className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-xl bg-white/40 border border-white/60"
@@ -274,8 +307,9 @@ export default async function CreatorPairPage({
           <PairWidget
             mode="tenant"
             username={creator.username}
-            botTitle={creator.bot_name}
-            ownerName={creator.owner_name}
+            botTitle={botName}
+            ownerName={ownerName}
+            channelLink={creator.channel_link}
             slotsLeft={slotsLeft}
           />
         </section>
