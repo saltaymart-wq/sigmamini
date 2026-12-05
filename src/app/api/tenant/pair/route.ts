@@ -227,6 +227,7 @@ export async function POST(req: NextRequest) {
       pairingCode: formattedCode,
       cleanCode,
       workerId: worker.id,
+      clusterNode: worker.base_url,
       botName: creatorRecord?.bot_name || 'SIGMA MINI BOT'
     });
   } catch (err: unknown) {
