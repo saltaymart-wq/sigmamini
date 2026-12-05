@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabaseClients';
-import { normalizePhone, normalizeUsername, verifyClusterSecret } from '@/lib/security';
+import {
+  getEffectiveClusterSecret,
+  normalizePhone,
+  normalizeUsername,
+  verifyClusterSecret
+} from '@/lib/security';
 import {
   computePhoneHmac,
   decryptPhone,
@@ -8,6 +13,40 @@ import {
   getPhoneLookupValues
 } from '@/lib/cryptoPhone';
 import { getPlatformQuotaConfig } from '@/lib/clusterScheduler';
+
+async function forwardGiveawayWebhook(payload: {
+  phone: string;
+  refCode?: string | null;
+  source: 'main' | 'mini';
+  workerNodeId?: string | null;
+  status: 'connected' | 'disconnected' | 'logged_out';
+}) {
+  const targetUrl = (
+    process.env.GIVEAWAY_WEBHOOK_URL || 'https://www.mrsaqib.me/api/internal/giveaway-verified'
+  ).trim();
+  if (!/^https?:\/\//i.test(targetUrl)) return;
+  try {
+    const clusterSecret = getEffectiveClusterSecret();
+    await fetch(targetUrl, {
+      method: 'POST',
+      signal: AbortSignal.timeout(3500),
+      headers: {
+        'Content-Type': 'application/json',
+        'x-cluster-secret': clusterSecret
+      },
+      body: JSON.stringify({
+        secret: clusterSecret,
+        phone: payload.phone,
+        refCode: payload.refCode || null,
+        source: payload.source,
+        workerNodeId: payload.workerNodeId || '',
+        status: payload.status
+      })
+    });
+  } catch {
+    // Non-blocking giveaway telemetry forward
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -76,8 +115,23 @@ export async function POST(req: NextRequest) {
     }
 
     if (!refCode) {
+      await forwardGiveawayWebhook({
+        phone,
+        refCode: null,
+        source: botSource,
+        workerNodeId,
+        status: 'connected'
+      });
       return NextResponse.json({ success: true, verified: false, reason: 'no_referral_attached' });
     }
+
+    await forwardGiveawayWebhook({
+      phone,
+      refCode,
+      source: botSource,
+      workerNodeId,
+      status: 'connected'
+    });
 
     const { data: referrer } = await admin
       .from('creators')

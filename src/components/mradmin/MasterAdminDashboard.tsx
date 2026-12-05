@@ -25,6 +25,7 @@ import {
   MinusCircle
 } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabaseClients';
+import LiveSessionsCountryPanel from './LiveSessionsCountryPanel';
 
 export interface CreatorItem {
   id: string;
@@ -99,6 +100,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
   const [syncingWorkers, setSyncingWorkers] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [tabFilter, setTabFilter] = useState<'all' | 'free' | 'pro' | 'unlimited' | 'banned'>('all');
+  const [sectionTab, setSectionTab] = useState<'live' | 'creators'>('live');
 
   const getAuthHeaders = useCallback(async (includeJson = false) => {
     const headers: Record<string, string> = {};
@@ -502,6 +504,38 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
         </div>
       </div>
 
+      {/* Main Dashboard Section Switcher */}
+      <div className="frosted-ios-card rounded-2xl p-2 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setSectionTab('live')}
+          className={`flex-1 min-w-[200px] h-10 px-4 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition ${
+            sectionTab === 'live'
+              ? 'cta-liquid-btn text-white shadow-md'
+              : 'text-[#3d506b] hover:bg-white/60'
+          }`}
+        >
+          <Radio className="w-4 h-4" />
+          <span>Live Sessions &amp; Countries (Mini + Main)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSectionTab('creators')}
+          className={`flex-1 min-w-[200px] h-10 px-4 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition ${
+            sectionTab === 'creators'
+              ? 'cta-liquid-btn text-white shadow-md'
+              : 'text-[#3d506b] hover:bg-white/60'
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          <span>Creators, Quotas &amp; Cluster Setup ({creators.length})</span>
+        </button>
+      </div>
+
+      {sectionTab === 'live' ? (
+        <LiveSessionsCountryPanel getAuthHeaders={getAuthHeaders} />
+      ) : (
+        <div className="space-y-5">
       {/* Security & Anti-Abuse Controls */}
       <div className="frosted-ios-card rounded-[28px] p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -917,6 +951,8 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
           </table>
         </div>
       </div>
+        </div>
+      )}
     </div>
   );
 }

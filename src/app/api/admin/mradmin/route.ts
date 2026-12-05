@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthenticatedCreatorFromRequest, getSupabaseAdmin } from '@/lib/supabaseClients';
-import { isMasterAdminEmail, verifyMasterAdminSecret } from '@/lib/security';
-import { checkRateLimit } from '@/lib/rateLimit';
+import { getSupabaseAdmin } from '@/lib/supabaseClients';
+import { authorizeMasterAdmin } from '@/lib/masterAdminAuth';
 import { decryptPhone } from '@/lib/cryptoPhone';
 import {
   disconnectCreatorBotsOnWorkers,
@@ -12,34 +11,6 @@ import {
 } from '@/lib/clusterScheduler';
 
 export const maxDuration = 60;
-
-async function authorizeMasterAdmin(req: NextRequest) {
-  const clientIp = req.headers.get('cf-connecting-ip')
-    || req.headers.get('x-real-ip')
-    || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-    || '127.0.0.1';
-
-  // Strict brute-force protection: max 12 attempts per minute per IP
-  const rl = checkRateLimit(`mradmin_auth_${clientIp}`, 12, 60);
-  if (!rl.allowed) {
-    return { authorized: false, rateLimited: true, resetInSec: rl.resetInSec };
-  }
-
-  const headerKey = req.headers.get('x-master-key');
-  if (headerKey && verifyMasterAdminSecret(headerKey)) {
-    return { authorized: true, rateLimited: false };
-  }
-
-  const authHeader = req.headers.get('authorization');
-  if (authHeader) {
-    const authUser = await getAuthenticatedCreatorFromRequest(authHeader);
-    if (authUser && isMasterAdminEmail(authUser.email)) {
-      return { authorized: true, rateLimited: false };
-    }
-  }
-
-  return { authorized: false, rateLimited: false };
-}
 
 export async function GET(req: NextRequest) {
   try {
@@ -73,33 +44,62 @@ export async function GET(req: NextRequest) {
       created_at: string;
     }
 
+    async function fetchAllPages<T>(
+      fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message?: string } | null }>
+    ): Promise<{ data: T[]; error: { message?: string } | null }> {
+      const all: T[] = [];
+      for (let from = 0; from < 20000; from += 1000) {
+        const { data, error } = await fetchPage(from, from + 999);
+        if (error) return { data: all, error };
+        if (!Array.isArray(data) || data.length === 0) break;
+        all.push(...data);
+        if (data.length < 1000) break;
+      }
+      return { data: all, error: null };
+    }
+
     let creatorList: CreatorDbRow[] = [];
 
-    // 1. Fetch creators with graceful column fallback
-    const { data: creators, error: creatorErr } = await admin
-      .from('creators')
-      .select('id, username, email, bot_name, owner_name, owner_number, plan, max_pairs, is_unlimited, verified_referrals_count, referred_by, is_suspended, registration_ip, created_at')
-      .order('created_at', { ascending: false });
-
-    if (creatorErr && /column.*does not exist/i.test(creatorErr.message)) {
-      const fallback = await admin
+    // 1. Fetch ALL creators with graceful column fallback (bypasses 1000-row PostgREST cap)
+    const { data: creators, error: creatorErr } = await fetchAllPages<CreatorDbRow>((from, to) =>
+      admin
         .from('creators')
-        .select('id, username, email, bot_name, owner_name, owner_number, plan, max_pairs, verified_referrals_count, referred_by, is_suspended, created_at')
-        .order('created_at', { ascending: false });
-      creatorList = (fallback.data || []).map((c) => ({
+        .select('id, username, email, bot_name, owner_name, owner_number, plan, max_pairs, is_unlimited, verified_referrals_count, referred_by, is_suspended, registration_ip, created_at')
+        .order('created_at', { ascending: false })
+        .range(from, to)
+    );
+
+    if (creatorErr && /column.*does not exist/i.test(String(creatorErr.message || ''))) {
+      const fallback = await fetchAllPages<CreatorDbRow>((from, to) =>
+        admin
+          .from('creators')
+          .select('id, username, email, bot_name, owner_name, owner_number, plan, max_pairs, verified_referrals_count, referred_by, is_suspended, created_at')
+          .order('created_at', { ascending: false })
+          .range(from, to)
+      );
+      creatorList = fallback.data.map((c) => ({
         ...c,
         is_unlimited: Number(c.max_pairs || 0) >= UNLIMITED_MAX_PAIRS,
         registration_ip: ''
       }));
     } else {
-      creatorList = (creators || []) as CreatorDbRow[];
+      creatorList = creators;
     }
 
-    // 2. Fetch active connected bots
-    const { data: botRows } = await admin
-      .from('bot_instances')
-      .select('id, creator_id, phone_number, status, worker_node_id')
-      .eq('status', 'connected');
+    // 2. Fetch ALL active connected bots (bypasses 1000-row PostgREST cap)
+    const { data: botRows } = await fetchAllPages<{
+      id: string;
+      creator_id: string | null;
+      phone_number: string;
+      status: string;
+      worker_node_id: string | null;
+    }>((from, to) =>
+      admin
+        .from('bot_instances')
+        .select('id, creator_id, phone_number, status, worker_node_id')
+        .eq('status', 'connected')
+        .range(from, to)
+    );
 
     const activeBots = botRows || [];
     const botCountMap = new Map<string, number>();

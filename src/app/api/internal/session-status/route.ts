@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabaseClients';
-import { normalizePhone, verifyClusterSecret } from '@/lib/security';
+import { getEffectiveClusterSecret, normalizePhone, verifyClusterSecret } from '@/lib/security';
 import { getPhoneLookupValues } from '@/lib/cryptoPhone';
 
 const ALLOWED_STATUSES = new Set(['connected', 'disconnected', 'logged_out']);
@@ -30,6 +30,28 @@ export async function POST(req: NextRequest) {
         updated_at: new Date().toISOString()
       })
       .in('phone_number', lookupPhones);
+
+    const giveawayWebhook = (
+      process.env.GIVEAWAY_WEBHOOK_URL || 'https://www.mrsaqib.me/api/internal/giveaway-verified'
+    ).trim();
+    if (/^https?:\/\//i.test(giveawayWebhook)) {
+      const clusterSecret = getEffectiveClusterSecret();
+      await fetch(giveawayWebhook, {
+        method: 'POST',
+        signal: AbortSignal.timeout(3000),
+        headers: {
+          'Content-Type': 'application/json',
+          'x-cluster-secret': clusterSecret
+        },
+        body: JSON.stringify({
+          secret: clusterSecret,
+          phone,
+          status,
+          source: 'mini',
+          workerNodeId: body.workerNodeId || ''
+        })
+      }).catch(() => null);
+    }
 
     return NextResponse.json({ success: true, phone, status });
   } catch (err: unknown) {

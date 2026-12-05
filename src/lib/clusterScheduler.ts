@@ -16,22 +16,157 @@ export interface WorkerNodeRecord {
 
 export const RAM_SOFT_LIMIT_MB = 465;
 
-export function getConfiguredEnvWorkerUrls(): string[] {
-  const raw = process.env.MINI_WORKER_NODES ||
-    'https://sigmaminibot-8fdafb0f00ef.herokuapp.com,https://sigmamd1-e9ba2ddb7952.herokuapp.com,https://sigmamd2-dac52d0ec315.herokuapp.com,https://sigmamd3-742ea8059ac5.herokuapp.com,https://sigmamd4-3210191dd5b7.herokuapp.com,https://sigmamd5-eeb628662210.herokuapp.com,https://sigmamd6-d1980316af94.herokuapp.com,https://sigmamd7-ac6c1ce80134.herokuapp.com,https://sigmamd8-5a26c622514b.herokuapp.com,https://saqibmd9-ce63fbf0652a.herokuapp.com,https://saqibmd10-576e7bfc2db7.herokuapp.com,https://sigmamd11-da6327734ba1.herokuapp.com,https://sihmdmd12-f8ea58cbb097.herokuapp.com,https://sigmamd13-2486f545961f.herokuapp.com,https://sigmmd14-8543a0648b86.herokuapp.com,https://saqibmd15-628cabe638c0.herokuapp.com,https://sigmamd16-c00d15ff8c04.herokuapp.com,https://sigmamd17-84dcd8aa20f4.herokuapp.com,https://sigmamd18-f07152e853b0.herokuapp.com,https://sigmamd19-d0a4e0873c5a.herokuapp.com,https://sigmamd20-a30563efa030.herokuapp.com,https://sigmamd21-1624ab74c49d.herokuapp.com,https://sigmamd22-06b51f5e22f3.herokuapp.com,https://sigmamd23-a0cf0f49bfe6.herokuapp.com,https://sigmamd24-df0e0cd41a90.herokuapp.com,https://sigmamd26-8fbba774768e.herokuapp.com,https://sigdmamd28-bfcf8eb47785.herokuapp.com,https://sigmamd29-342173701de1.herokuapp.com';
-  return raw
+const DEFAULT_MINI_WORKER_URLS = [
+  'https://sigmaminibot-8fdafb0f00ef.herokuapp.com',
+  'https://sigmamd1-e9ba2ddb7952.herokuapp.com',
+  'https://sigmamd2-dac52d0ec315.herokuapp.com',
+  'https://sigmamd3-742ea8059ac5.herokuapp.com',
+  'https://sigmamd4-3210191dd5b7.herokuapp.com',
+  'https://sigmamd5-eeb628662210.herokuapp.com',
+  'https://sigmamd6-d1980316af94.herokuapp.com',
+  'https://sigmamd7-ac6c1ce80134.herokuapp.com',
+  'https://sigmamd8-5a26c622514b.herokuapp.com',
+  'https://saqibmd9-ce63fbf0652a.herokuapp.com',
+  'https://saqibmd10-576e7bfc2db7.herokuapp.com',
+  'https://sigmamd11-da6327734ba1.herokuapp.com',
+  'https://sihmdmd12-f8ea58cbb097.herokuapp.com',
+  'https://sigmamd13-2486f545961f.herokuapp.com',
+  'https://sigmmd14-8543a0648b86.herokuapp.com',
+  'https://saqibmd15-628cabe638c0.herokuapp.com',
+  'https://sigmamd16-c00d15ff8c04.herokuapp.com',
+  'https://sigmamd17-84dcd8aa20f4.herokuapp.com',
+  'https://sigmamd18-f07152e853b0.herokuapp.com',
+  'https://sigmamd19-d0a4e0873c5a.herokuapp.com',
+  'https://sigmamd20-a30563efa030.herokuapp.com',
+  'https://sigmamd21-1624ab74c49d.herokuapp.com',
+  'https://sigmamd22-06b51f5e22f3.herokuapp.com',
+  'https://sigmamd23-a0cf0f49bfe6.herokuapp.com',
+  'https://sigmamd24-df0e0cd41a90.herokuapp.com',
+  'https://sigmamd26-8fbba774768e.herokuapp.com',
+  'https://sigdmamd28-bfcf8eb47785.herokuapp.com',
+  'https://sigmamd29-342173701de1.herokuapp.com',
+  'https://sigmamd31-123bd320243d.herokuapp.com',
+  'https://sigmamd32-79bf05309902.herokuapp.com',
+  'https://sigmamd33-b2b8ac742fde.herokuapp.com',
+  'https://sigmamd34-1a7d6d9adc67.herokuapp.com',
+  'https://sigmamd35-ccd293d26124.herokuapp.com',
+  'https://sigmamd36-5d667dc537b4.herokuapp.com',
+  'https://sigmamd37-0d3b69534d8f.herokuapp.com',
+  'https://sigmamd38-17bd7878d5bc.herokuapp.com',
+  'https://sigmamd39-54eb87ce8621.herokuapp.com',
+  'https://sigmamd40-77197bfe2b35.herokuapp.com',
+  'https://sigmamd41-dfd45b8b4c7d.herokuapp.com',
+  'https://sigmamd42-13c05d5afc0d.herokuapp.com',
+  'https://sigmamd43-356352989436.herokuapp.com',
+  'https://sigmamd44-431f0bd71f44.herokuapp.com',
+  'https://sigmamd45-a1e9b0757f35.herokuapp.com',
+  'https://sigmamd46-18b99224a47a.herokuapp.com',
+  'https://sigmamd47-fb9e6d519a8a.herokuapp.com',
+  'https://sigmamd48-b45b068f427e.herokuapp.com',
+  'https://sigmamd49-f714511a36d2.herokuapp.com',
+  'https://sigmamd50-06dc42b24bb8.herokuapp.com',
+  'https://sigmamd51-984ec2d4aaf1.herokuapp.com',
+  'https://sigmamd52-f7865344e529.herokuapp.com',
+  'https://sigmamd53-65fe9c5ee9d2.herokuapp.com',
+  'https://sigmamd54-3adc32316bf4.herokuapp.com',
+  'https://sigmamd55-27e211c997e6.herokuapp.com',
+  'https://sigmamd56-7e251e0f1b37.herokuapp.com',
+  'https://sigmamd57-f27de90cd113.herokuapp.com',
+  'https://sigmamd58-cc09f9c83439.herokuapp.com',
+  'https://sigmamd59-c7133d7086ff.herokuapp.com',
+  'https://sigmamd60-1746f6049147.herokuapp.com',
+  'https://sigmamd61-aaa1aa4527f6.herokuapp.com',
+  'https://sigmamd62-64e76cc30b0b.herokuapp.com',
+  'https://sigmamd63-b010115edca4.herokuapp.com',
+  'https://sigmamd64-93133b9588ee.herokuapp.com',
+  'https://sigmamd65-513396346c4e.herokuapp.com',
+  'https://sigmamd66-7b94c0539741.herokuapp.com',
+  'https://sigmamd67-4f50f82a3fd4.herokuapp.com',
+  'https://sigmamd68-6816e1221d4d.herokuapp.com',
+  'https://sigmamd69-1d5853f024c4.herokuapp.com',
+  'https://sigmamd70-4154ec3e8689.herokuapp.com',
+  'https://sigmamd71-cf999c1c8433.herokuapp.com',
+  'https://sigmamd72-82238b21833d.herokuapp.com',
+  'https://sigmamd73-c0e11a9200b5.herokuapp.com',
+  'https://sigmamd74-98481a8e11e7.herokuapp.com',
+  'https://sigmamd75-867a657849c4.herokuapp.com',
+  'https://sigmamd76-46d3ed79badd.herokuapp.com'
+];
+
+function mergeEnvAndDefaultUrls(envValue: string | undefined, defaults: string[]): string[] {
+  const envUrls = String(envValue || '')
     .split(/[\s,]+/)
     .map((u) => u.trim().replace(/\/+$/, ''))
     .filter((u) => isSafeHttpUrl(u));
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const u of [...envUrls, ...defaults]) {
+    const clean = u.trim().replace(/\/+$/, '');
+    if (clean && isSafeHttpUrl(clean) && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+export function getConfiguredEnvWorkerUrls(): string[] {
+  return mergeEnvAndDefaultUrls(process.env.MINI_WORKER_NODES, DEFAULT_MINI_WORKER_URLS);
 }
 
 export function getConfiguredMainNodes(): string[] {
-  const raw = process.env.MAIN_BOT_NODES ||
-    'https://saqib-bot-v1-d3ecc6f0292e.herokuapp.com,https://saqib-bot-s2-1cceb03e9698.herokuapp.com,https://saqibbot3-bb2b46aa1cb4.herokuapp.com,https://saqibot4-1469f73b3d77.herokuapp.com,https://saqibbot5-5ffa090fe31f.herokuapp.com,https://saqibot6-061b6d17645d.herokuapp.com,https://saqibot17-a471970ef223.herokuapp.com,https://saqibot20-317bb68e4db0.herokuapp.com,https://saqibot25-46c4cf949a77.herokuapp.com,https://saqibot30-e89854c3fef2.herokuapp.com,https://saqibot35-b5a65594dc78.herokuapp.com,https://saqibot40-d19a79bf6170.herokuapp.com';
-  return raw
-    .split(/[\s,]+/)
-    .map((u) => u.trim().replace(/\/+$/, ''))
-    .filter((u) => isSafeHttpUrl(u));
+  const defaults = [
+    'https://saqib-bot-v1-d3ecc6f0292e.herokuapp.com',
+    'https://saqib-bot-s2-1cceb03e9698.herokuapp.com',
+    'https://saqibbot3-bb2b46aa1cb4.herokuapp.com',
+    'https://saqibot4-1469f73b3d77.herokuapp.com',
+    'https://saqibbot5-5ffa090fe31f.herokuapp.com',
+    'https://saqibot6-061b6d17645d.herokuapp.com',
+    'https://saqibot7-b9d00e67a587.herokuapp.com',
+    'https://saqibbot8-f10fafc8b934.herokuapp.com',
+    'https://saqibbot9-bebb531508e3.herokuapp.com',
+    'https://saqibot10-d27e9f3ad01e.herokuapp.com',
+    'https://saqibbot11-815563078799.herokuapp.com',
+    'https://saqibbot12-2fb338ff529a.herokuapp.com',
+    'https://saqibot13-392b066b37a5.herokuapp.com',
+    'https://saqibbot14-d84e8d59500a.herokuapp.com',
+    'https://saqibbot16-b071c813d801.herokuapp.com',
+    'https://saqibot17-a471970ef223.herokuapp.com',
+    'https://saqibbot18-45854000f60b.herokuapp.com',
+    'https://saqibbot19-bb306a89a5f4.herokuapp.com',
+    'https://saqibot20-317bb68e4db0.herokuapp.com',
+    'https://saqibbot21-ac7859f5f0fb.herokuapp.com',
+    'https://saqibbot22-9318c2de0250.herokuapp.com',
+    'https://saqibot23-1f4bec48d0f2.herokuapp.com',
+    'https://saqibbot25-46c4cf949a77.herokuapp.com',
+    'https://saqibot25-0974df36edd8.herokuapp.com',
+    'https://saqibot26-69a8011cc819.herokuapp.com',
+    'https://saqibot27-1c1d295781fa.herokuapp.com',
+    'https://saqibbot28-658e7de676c8.herokuapp.com',
+    'https://saqibot29-94eae3596692.herokuapp.com',
+    'https://saqibot30-e89854c3fef2.herokuapp.com',
+    'https://saqibot32-daa98fd51f65.herokuapp.com',
+    'https://saqibot33-454998cdc49b.herokuapp.com',
+    'https://saqibot34-88b9afd45ae5.herokuapp.com',
+    'https://saqibot35-b5a65594dc78.herokuapp.com',
+    'https://saqibot36-822da6a7cddd.herokuapp.com',
+    'https://saqibot37-46d3819a472c.herokuapp.com',
+    'https://saqibot38-520caade1fd3.herokuapp.com',
+    'https://saqibot39-6fa296b89e98.herokuapp.com',
+    'https://saqibot40-d19a79bf6170.herokuapp.com',
+    'https://saqibbot41-fd5991fd6038.herokuapp.com',
+    'https://saqibbot42-18e1d04afef3.herokuapp.com',
+    'https://saqibot43-4ac9ae252f6b.herokuapp.com',
+    'https://saqibobot44-6379b396e027.herokuapp.com',
+    'https://saqibot45-4fee2ad8369c.herokuapp.com',
+    'https://saqibbt46-3c399938d5a6.herokuapp.com',
+    'https://saqibot47-6f2e03e874fc.herokuapp.com',
+    'https://saqibot48-ac004fb8d44b.herokuapp.com',
+    'https://saqibot49-e792da7c6864.herokuapp.com',
+    'https://saqibot50-d29d71852e9a.herokuapp.com',
+    'https://web-production-08da5300.up.railway.app'
+  ];
+  return mergeEnvAndDefaultUrls(process.env.MAIN_BOT_NODES, defaults);
 }
 
 export function parseWorkerUrlList(raw: string): string[] {
