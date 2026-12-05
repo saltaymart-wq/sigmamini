@@ -26,6 +26,9 @@ interface PingResultItem {
   sendMs?: number;
   ramMb?: number;
   quoteIncluded?: boolean;
+  autoUnblockedBeforeSend?: boolean;
+  chatDeleted?: boolean;
+  blockedAfterSend?: boolean;
   error?: string;
 }
 
@@ -87,12 +90,13 @@ async function dispatchAllSessionsOnNode(
   node: NodeTarget,
   toDigits: string,
   customMessage: string,
+  autoClean: boolean,
   hintedPhones: string[] = []
 ): Promise<PingResultItem[]> {
   // 1. Try native `allSessions: true` on updated worker nodes
   const nativeRes = await postClusterPingAction(
     node.baseUrl,
-    { allSessions: true, toDigits, customMessage },
+    { allSessions: true, toDigits, customMessage, autoClean },
     18000
   );
 
@@ -109,6 +113,9 @@ async function dispatchAllSessionsOnNode(
       sendMs: typeof r.sendMs === 'number' ? r.sendMs : undefined,
       ramMb: typeof r.ramMb === 'number' ? r.ramMb : undefined,
       quoteIncluded: Boolean(r.quoteIncluded),
+      autoUnblockedBeforeSend: Boolean(r.autoUnblockedBeforeSend),
+      chatDeleted: Boolean(r.chatDeleted),
+      blockedAfterSend: Boolean(r.blockedAfterSend),
       error: r.error ? String(r.error) : undefined
     }));
   }
@@ -129,7 +136,7 @@ async function dispatchAllSessionsOnNode(
   return runInBatches(phones, 4, async (fromDigits) => {
     const res = await postClusterPingAction(
       node.baseUrl,
-      { fromDigits, toDigits, customMessage },
+      { fromDigits, toDigits, customMessage, autoClean },
       14000
     );
     if (!res || !res.found) {
@@ -155,6 +162,9 @@ async function dispatchAllSessionsOnNode(
       sendMs: typeof res.sendMs === 'number' ? res.sendMs : undefined,
       ramMb: typeof res.ramMb === 'number' ? res.ramMb : undefined,
       quoteIncluded: Boolean(res.quoteIncluded),
+      autoUnblockedBeforeSend: Boolean(res.autoUnblockedBeforeSend),
+      chatDeleted: Boolean(res.chatDeleted),
+      blockedAfterSend: Boolean(res.blockedAfterSend),
       error: res.error ? String(res.error) : undefined
     };
   });
@@ -203,6 +213,7 @@ export async function POST(req: NextRequest) {
     }
 
     const customMessage = String(body.customMessage || body.quote || body.message || '').trim().slice(0, 1000);
+    const autoClean = body.autoClean !== false;
     const pool = await getAllowedClusterNodes();
 
     // Verify cluster secret helper initialized
@@ -233,7 +244,7 @@ export async function POST(req: NextRequest) {
           serversChecked++;
           const res = await postClusterPingAction(
             preferredNode.baseUrl,
-            { fromDigits, toDigits, customMessage },
+            { fromDigits, toDigits, customMessage, autoClean },
             15000
           );
           if (res?.found) {
@@ -249,6 +260,9 @@ export async function POST(req: NextRequest) {
               sendMs: typeof res.sendMs === 'number' ? res.sendMs : undefined,
               ramMb: typeof res.ramMb === 'number' ? res.ramMb : undefined,
               quoteIncluded: Boolean(res.quoteIncluded),
+              autoUnblockedBeforeSend: Boolean(res.autoUnblockedBeforeSend),
+              chatDeleted: Boolean(res.chatDeleted),
+              blockedAfterSend: Boolean(res.blockedAfterSend),
               error: res.error ? String(res.error) : undefined
             };
           }
@@ -264,7 +278,7 @@ export async function POST(req: NextRequest) {
             serversChecked += batch.length;
             const hit = await Promise.any(
               batch.map(async (n): Promise<PingResultItem> => {
-                const res = await postClusterPingAction(n.baseUrl, { fromDigits, toDigits, customMessage }, 12000);
+                const res = await postClusterPingAction(n.baseUrl, { fromDigits, toDigits, customMessage, autoClean }, 12000);
                 if (!res || !res.found) throw new Error('not_found');
                 return {
                   ok: Boolean(res.ok),
@@ -278,6 +292,9 @@ export async function POST(req: NextRequest) {
                   sendMs: typeof res.sendMs === 'number' ? res.sendMs : undefined,
                   ramMb: typeof res.ramMb === 'number' ? res.ramMb : undefined,
                   quoteIncluded: Boolean(res.quoteIncluded),
+                  autoUnblockedBeforeSend: Boolean(res.autoUnblockedBeforeSend),
+                  chatDeleted: Boolean(res.chatDeleted),
+                  blockedAfterSend: Boolean(res.blockedAfterSend),
                   error: res.error ? String(res.error) : undefined
                 };
               })
@@ -317,7 +334,7 @@ export async function POST(req: NextRequest) {
       const hintedPhones = Array.isArray(body.sessionPhones) ? (body.sessionPhones as string[]) : [];
 
       for (const toDigits of toList) {
-        const nodeResults = await dispatchAllSessionsOnNode(targetNode, toDigits, customMessage, hintedPhones);
+        const nodeResults = await dispatchAllSessionsOnNode(targetNode, toDigits, customMessage, autoClean, hintedPhones);
         if (nodeResults.length === 0) {
           results.push({
             ok: false,
@@ -343,7 +360,7 @@ export async function POST(req: NextRequest) {
           if (Date.now() - startedAt > 48000) break;
           const batch = scopeNodes.slice(i, i + 14);
           const chunkResults = await Promise.all(
-            batch.map((node) => dispatchAllSessionsOnNode(node, toDigits, customMessage))
+            batch.map((node) => dispatchAllSessionsOnNode(node, toDigits, customMessage, autoClean))
           );
           for (const arr of chunkResults) {
             if (arr.length > 0) results.push(...arr);

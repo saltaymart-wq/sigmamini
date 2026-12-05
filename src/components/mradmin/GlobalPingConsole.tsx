@@ -35,6 +35,9 @@ interface PingResultItem {
   sendMs?: number;
   ramMb?: number;
   quoteIncluded?: boolean;
+  autoUnblockedBeforeSend?: boolean;
+  chatDeleted?: boolean;
+  blockedAfterSend?: boolean;
   error?: string;
 }
 
@@ -59,6 +62,7 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
   const [selectedNodeUrl, setSelectedNodeUrl] = useState('');
   const [toNumbers, setToNumbers] = useState('');
   const [customMessage, setCustomMessage] = useState('');
+  const [autoClean, setAutoClean] = useState(true);
 
   const [loadingNodes, setLoadingNodes] = useState(false);
   const [serverGroups, setServerGroups] = useState<ServerSessionGroup[]>([]);
@@ -202,7 +206,8 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
           nodeUrl: mode === 'server' ? selectedNodeUrl : undefined,
           sessionPhones,
           toNumbers: toNumbers.trim(),
-          customMessage: customMessage.trim()
+          customMessage: customMessage.trim(),
+          autoClean
         })
       });
 
@@ -538,15 +543,17 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="text-[11px] text-[#5c708e] font-semibold">
-            {mode === 'server' && selectedServerObj
-              ? `Ready to fire from ${selectedServerObj.liveActiveCount} active session(s) on ${selectedServerObj.nodeId}`
-              : mode === 'mini_all'
-              ? `Ready to broadcast across Mini Cluster servers`
-              : mode === 'all_clusters'
-              ? `Ready to broadcast across Main + Mini Clusters`
-              : `Ready for single paired session dispatch`}
-          </div>
+          <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/80 border border-[#d6e4f2] text-[11px] font-bold text-[#141d30] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={autoClean}
+              onChange={(e) => setAutoClean(e.target.checked)}
+              className="rounded accent-[#226bff]"
+            />
+            <span>
+              Auto-Unblock ➔ Send Ping ➔ Delete Chat ➔ Block Target
+            </span>
+          </label>
 
           <button
             type="submit"
@@ -633,9 +640,26 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
                       </td>
                       <td className="py-2.5 px-3">
                         {r.ok ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Sent
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Sent
+                            </span>
+                            {r.autoUnblockedBeforeSend && (
+                              <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-bold">
+                                Re-Unblocked
+                              </span>
+                            )}
+                            {r.chatDeleted && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                                Chat Deleted
+                              </span>
+                            )}
+                            {r.blockedAfterSend && (
+                              <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">
+                                Blocked
+                              </span>
+                            )}
+                          </div>
                         ) : (
                           <span className="text-rose-600 font-semibold">{r.error || 'Failed'}</span>
                         )}
