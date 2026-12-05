@@ -760,7 +760,7 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
               className="w-full p-3.5 rounded-2xl bg-white/95 border border-[#bfd4ea] text-xs font-semibold text-[#141d30] focus:outline-none focus:border-[#226bff]"
             />
             <p className="text-[11px] text-[#5c708e]">
-              Updated worker nodes par yeh quote Ping card ke andar 💬 *MESSAGE / QUOTE* block mein show hoga.
+              Ping speed (⚡ Speed: XX ms) ke sath aapka custom message normal text ki tarah jayega — koi extra text ya channel link nahi.
             </p>
           </div>
         </div>
