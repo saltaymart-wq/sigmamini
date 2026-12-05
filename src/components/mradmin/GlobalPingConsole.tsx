@@ -69,6 +69,9 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
   const [loadingNodes, setLoadingNodes] = useState(false);
   const [serverGroups, setServerGroups] = useState<ServerSessionGroup[]>([]);
   const [activeNumbers, setActiveNumbers] = useState<UniqueNumberItem[]>([]);
+  const [allPairedNumbers, setAllPairedNumbers] = useState<UniqueNumberItem[]>([]);
+  const [senderSearch, setSenderSearch] = useState('');
+  const [senderOnlineOnly, setSenderOnlineOnly] = useState(false);
   const [targetSearch, setTargetSearch] = useState('');
 
   const [dispatching, setDispatching] = useState(false);
@@ -92,6 +95,7 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
       if (miniGroups.length > 0) {
         const agg = aggregateClusterTelemetry(miniGroups);
         setServerGroups(agg.sessions);
+        setAllPairedNumbers(agg.numbers);
         setActiveNumbers(agg.numbers.filter((n) => n.status === 'connected'));
         const firstActiveMini = agg.sessions.find((s) => s.online && s.numbers.length > 0) || agg.sessions.find((s) => s.online);
         if (firstActiveMini) {
@@ -107,6 +111,7 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
         const merged = [...miniGroups, ...mainGroups];
         const agg = aggregateClusterTelemetry(merged);
         setServerGroups(agg.sessions);
+        setAllPairedNumbers(agg.numbers);
         setActiveNumbers(agg.numbers.filter((n) => n.status === 'connected'));
       }
     } catch {
@@ -188,6 +193,28 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
     }
   };
 
+  const selectedSingleSenderObj = useMemo(() => {
+    const clean = fromPhone.replace(/\D+/g, '');
+    if (!clean) return null;
+    return allPairedNumbers.find((n) => n.phone === clean) || null;
+  }, [allPairedNumbers, fromPhone]);
+
+  const filteredSenderCandidates = useMemo(() => {
+    const q = senderSearch.trim().toLowerCase();
+    return allPairedNumbers
+      .filter((n) => {
+        if (senderOnlineOnly && n.status !== 'connected') return false;
+        if (!q) return true;
+        return (
+          n.phone.includes(q) ||
+          n.country.name.toLowerCase().includes(q) ||
+          n.nodes.some((nd) => nd.toLowerCase().includes(q)) ||
+          (n.creatorUsername || '').toLowerCase().includes(q)
+        );
+      })
+      .slice(0, 80);
+  }, [allPairedNumbers, senderSearch, senderOnlineOnly]);
+
   const filteredTargetCandidates = useMemo(() => {
     const q = targetSearch.trim().toLowerCase();
     if (!q) return activeNumbers.slice(0, 60);
@@ -232,12 +259,22 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
         }
       }
 
+      let preferredSingleNodeUrl: string | undefined;
+      if (mode === 'single') {
+        const cleanSender = fromPhone.replace(/\D+/g, '');
+        const matchSrv = serverGroups.find((srv) =>
+          srv.numbers.some((n) => n.phone === cleanSender && n.status === 'connected')
+        );
+        preferredSingleNodeUrl = matchSrv?.baseUrl;
+      }
+
       const res = await fetch('/api/admin/send-ping', {
         method: 'POST',
         headers,
         body: JSON.stringify({
           mode,
           fromPhone: mode === 'single' ? fromPhone.trim() : undefined,
+          nodeUrl: mode === 'single' ? preferredSingleNodeUrl : undefined,
           nodeUrls: mode === 'server' ? selectedNodeUrls : undefined,
           sessionPhonesByUrl: mode === 'server' ? sessionPhonesByUrl : undefined,
           toNumbers: toNumbers.trim(),
@@ -379,33 +416,120 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
 
         {/* Mode-specific Selector */}
         {mode === 'single' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <label className="space-y-1.5 text-xs">
-              <span className="font-bold text-[#141d30] block">Pick Connected Sender Session</span>
-              <select
-                value={fromPhone}
-                onChange={(e) => setFromPhone(e.target.value)}
-                className="w-full h-11 px-3.5 rounded-xl bg-white/90 border border-[#d6e4f2] text-xs font-bold text-[#141d30]"
-              >
-                <option value="">-- Select Online Paired Session ({activeNumbers.length}) --</option>
-                {activeNumbers.map((n) => (
-                  <option key={n.phone} value={n.phone}>
-                    {n.country.flag} +{n.phone} ({n.nodes.join(', ')})
-                  </option>
-                ))}
-              </select>
-            </label>
+          <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-[#141d30]">Selected Sender Number</span>
+                  {selectedSingleSenderObj ? (
+                    selectedSingleSenderObj.status === 'connected' ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-400 text-[11px] font-black">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                        Connected · {selectedSingleSenderObj.nodes.join(', ')}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 text-[11px] font-bold">
+                        <span className="w-2 h-2 rounded-full bg-rose-500" />
+                        {selectedSingleSenderObj.status === 'connecting' ? 'Connecting' : 'Offline'} · {selectedSingleSenderObj.nodes.join(', ')}
+                      </span>
+                    )
+                  ) : fromPhone.trim() ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-bold">
+                      Custom Number (Will Scan Cluster)
+                    </span>
+                  ) : null}
+                </div>
+                <input
+                  type="text"
+                  value={fromPhone}
+                  onChange={(e) => setFromPhone(e.target.value)}
+                  placeholder="Click any paired number below or type (e.g. 923001112233)"
+                  className={`w-full h-11 px-3.5 rounded-xl border text-xs font-extrabold focus:outline-none transition ${
+                    selectedSingleSenderObj?.status === 'connected'
+                      ? 'bg-emerald-50/90 border-emerald-400 text-emerald-950'
+                      : 'bg-white/95 border-[#bfd4ea] text-[#141d30]'
+                  }`}
+                />
+              </div>
 
-            <label className="space-y-1.5 text-xs">
-              <span className="font-bold text-[#141d30] block">Or Enter Sender Number Manually</span>
-              <input
-                type="text"
-                value={fromPhone}
-                onChange={(e) => setFromPhone(e.target.value)}
-                placeholder="e.g. 923001112233"
-                className="w-full h-11 px-3.5 rounded-xl bg-white/90 border border-[#d6e4f2] text-xs font-bold text-[#141d30]"
-              />
-            </label>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-[#141d30]">
+                    Search All Paired Numbers ({activeNumbers.length} Connected / {allPairedNumbers.length} Total)
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#141d30] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={senderOnlineOnly}
+                      onChange={(e) => setSenderOnlineOnly(e.target.checked)}
+                      className="rounded accent-emerald-600"
+                    />
+                    <span>Connected Only</span>
+                  </label>
+                </div>
+                <input
+                  type="text"
+                  value={senderSearch}
+                  onChange={(e) => setSenderSearch(e.target.value)}
+                  placeholder="Search paired number, server (sigmamd, s1), or country..."
+                  className="w-full h-11 px-3.5 rounded-xl bg-white/95 border border-[#bfd4ea] text-xs font-semibold text-[#141d30] focus:outline-none focus:border-[#226bff]"
+                />
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-white/80 border border-[#d6e4f2] max-h-40 overflow-y-auto flex flex-wrap gap-1.5">
+              {loadingNodes && allPairedNumbers.length === 0 ? (
+                <span className="text-[11px] text-[#5c708e] py-1">Loading paired numbers...</span>
+              ) : filteredSenderCandidates.length === 0 ? (
+                <span className="text-[11px] text-[#5c708e] py-1">No matching paired number found.</span>
+              ) : (
+                filteredSenderCandidates.map((n) => {
+                  const isConnected = n.status === 'connected';
+                  const isSelected = fromPhone.replace(/\D+/g, '') === n.phone;
+                  const nodeLabel = n.nodes[0] || (n.miniActive ? 'mini' : 'main');
+                  return (
+                    <button
+                      key={n.phone}
+                      type="button"
+                      onClick={() => setFromPhone(n.phone)}
+                      className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                        isSelected && isConnected
+                          ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
+                          : isSelected
+                          ? 'bg-[#226bff] text-white border-[#226bff] shadow-xs'
+                          : isConnected
+                          ? 'bg-emerald-50/90 hover:bg-emerald-100 text-emerald-950 border-emerald-300'
+                          : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200'
+                      }`}
+                      title={`Status: ${n.status} | Server(s): ${n.nodes.join(', ')}`}
+                    >
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          isConnected
+                            ? isSelected
+                              ? 'bg-white animate-pulse'
+                              : 'bg-emerald-500 animate-pulse'
+                            : 'bg-slate-400'
+                        }`}
+                      />
+                      <span>{n.country.flag}</span>
+                      <span>+{n.phone}</span>
+                      <span
+                        className={`text-[9px] px-1.5 py-0.5 rounded-md font-extrabold ${
+                          isSelected
+                            ? 'bg-white/20 text-white'
+                            : isConnected
+                            ? 'bg-emerald-200/70 text-emerald-900'
+                            : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {nodeLabel}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
           </div>
         )}
 
