@@ -29,7 +29,37 @@ interface PingResultItem {
   autoUnblockedBeforeSend?: boolean;
   chatDeleted?: boolean;
   blockedAfterSend?: boolean;
+  deleteError?: string;
+  blockError?: string;
   error?: string;
+}
+
+function mapWorkerPingResult(
+  cluster: 'mini' | 'main',
+  fallbackNodeId: string,
+  fromDigits: string,
+  toDigits: string,
+  res: Record<string, unknown>
+): PingResultItem {
+  return {
+    ok: Boolean(res.ok),
+    found: true,
+    cluster,
+    nodeId: String(res.nodeId || fallbackNodeId),
+    engine: String(res.engine || (cluster === 'mini' ? 'SIGMA MINI BOT' : 'MR SAQIB MD')),
+    fromDigits: String(res.fromDigits || fromDigits),
+    toDigits,
+    iqMs: typeof res.iqMs === 'number' ? res.iqMs : undefined,
+    sendMs: typeof res.sendMs === 'number' ? res.sendMs : undefined,
+    ramMb: typeof res.ramMb === 'number' ? res.ramMb : undefined,
+    quoteIncluded: Boolean(res.quoteIncluded),
+    autoUnblockedBeforeSend: Boolean(res.autoUnblockedBeforeSend),
+    chatDeleted: Boolean(res.chatDeleted),
+    blockedAfterSend: Boolean(res.blockedAfterSend),
+    deleteError: res.deleteError ? String(res.deleteError) : undefined,
+    blockError: res.blockError ? String(res.blockError) : undefined,
+    error: res.error ? String(res.error) : undefined
+  };
 }
 
 async function postClusterPingAction(
@@ -97,27 +127,13 @@ async function dispatchAllSessionsOnNode(
   const nativeRes = await postClusterPingAction(
     node.baseUrl,
     { allSessions: true, toDigits, customMessage, autoClean },
-    18000
+    25000
   );
 
   if (nativeRes && nativeRes.broadcast === true && Array.isArray(nativeRes.results)) {
-    return (nativeRes.results as Array<Record<string, unknown>>).map((r) => ({
-      ok: Boolean(r.ok),
-      found: true,
-      cluster: node.cluster,
-      nodeId: String(r.nodeId || node.nodeId),
-      engine: String(r.engine || (node.cluster === 'mini' ? 'SIGMA MINI BOT' : 'MR SAQIB MD')),
-      fromDigits: String(r.fromDigits || ''),
-      toDigits,
-      iqMs: typeof r.iqMs === 'number' ? r.iqMs : undefined,
-      sendMs: typeof r.sendMs === 'number' ? r.sendMs : undefined,
-      ramMb: typeof r.ramMb === 'number' ? r.ramMb : undefined,
-      quoteIncluded: Boolean(r.quoteIncluded),
-      autoUnblockedBeforeSend: Boolean(r.autoUnblockedBeforeSend),
-      chatDeleted: Boolean(r.chatDeleted),
-      blockedAfterSend: Boolean(r.blockedAfterSend),
-      error: r.error ? String(r.error) : undefined
-    }));
+    return (nativeRes.results as Array<Record<string, unknown>>).map((r) =>
+      mapWorkerPingResult(node.cluster, node.nodeId, String(r.fromDigits || ''), toDigits, r)
+    );
   }
 
   // 2. Backwards-compatible fallback for older worker nodes: inspect active sessions & fire individually
@@ -137,7 +153,7 @@ async function dispatchAllSessionsOnNode(
     const res = await postClusterPingAction(
       node.baseUrl,
       { fromDigits, toDigits, customMessage, autoClean },
-      14000
+      22000
     );
     if (!res || !res.found) {
       return {
@@ -150,23 +166,7 @@ async function dispatchAllSessionsOnNode(
         error: res?.error ? String(res.error) : 'Session not active on node'
       };
     }
-    return {
-      ok: Boolean(res.ok),
-      found: true,
-      cluster: node.cluster,
-      nodeId: String(res.nodeId || node.nodeId),
-      engine: String(res.engine || (node.cluster === 'mini' ? 'SIGMA MINI BOT' : 'MR SAQIB MD')),
-      fromDigits,
-      toDigits,
-      iqMs: typeof res.iqMs === 'number' ? res.iqMs : undefined,
-      sendMs: typeof res.sendMs === 'number' ? res.sendMs : undefined,
-      ramMb: typeof res.ramMb === 'number' ? res.ramMb : undefined,
-      quoteIncluded: Boolean(res.quoteIncluded),
-      autoUnblockedBeforeSend: Boolean(res.autoUnblockedBeforeSend),
-      chatDeleted: Boolean(res.chatDeleted),
-      blockedAfterSend: Boolean(res.blockedAfterSend),
-      error: res.error ? String(res.error) : undefined
-    };
+    return mapWorkerPingResult(node.cluster, node.nodeId, fromDigits, toDigits, res);
   });
 }
 
@@ -245,26 +245,10 @@ export async function POST(req: NextRequest) {
           const res = await postClusterPingAction(
             preferredNode.baseUrl,
             { fromDigits, toDigits, customMessage, autoClean },
-            15000
+            25000
           );
           if (res?.found) {
-            matched = {
-              ok: Boolean(res.ok),
-              found: true,
-              cluster: preferredNode.cluster,
-              nodeId: String(res.nodeId || preferredNode.nodeId),
-              engine: String(res.engine || ''),
-              fromDigits,
-              toDigits,
-              iqMs: typeof res.iqMs === 'number' ? res.iqMs : undefined,
-              sendMs: typeof res.sendMs === 'number' ? res.sendMs : undefined,
-              ramMb: typeof res.ramMb === 'number' ? res.ramMb : undefined,
-              quoteIncluded: Boolean(res.quoteIncluded),
-              autoUnblockedBeforeSend: Boolean(res.autoUnblockedBeforeSend),
-              chatDeleted: Boolean(res.chatDeleted),
-              blockedAfterSend: Boolean(res.blockedAfterSend),
-              error: res.error ? String(res.error) : undefined
-            };
+            matched = mapWorkerPingResult(preferredNode.cluster, preferredNode.nodeId, fromDigits, toDigits, res);
           }
         }
 
@@ -280,23 +264,7 @@ export async function POST(req: NextRequest) {
               batch.map(async (n): Promise<PingResultItem> => {
                 const res = await postClusterPingAction(n.baseUrl, { fromDigits, toDigits, customMessage, autoClean }, 12000);
                 if (!res || !res.found) throw new Error('not_found');
-                return {
-                  ok: Boolean(res.ok),
-                  found: true,
-                  cluster: n.cluster,
-                  nodeId: String(res.nodeId || n.nodeId),
-                  engine: String(res.engine || ''),
-                  fromDigits,
-                  toDigits,
-                  iqMs: typeof res.iqMs === 'number' ? res.iqMs : undefined,
-                  sendMs: typeof res.sendMs === 'number' ? res.sendMs : undefined,
-                  ramMb: typeof res.ramMb === 'number' ? res.ramMb : undefined,
-                  quoteIncluded: Boolean(res.quoteIncluded),
-                  autoUnblockedBeforeSend: Boolean(res.autoUnblockedBeforeSend),
-                  chatDeleted: Boolean(res.chatDeleted),
-                  blockedAfterSend: Boolean(res.blockedAfterSend),
-                  error: res.error ? String(res.error) : undefined
-                };
+                return mapWorkerPingResult(n.cluster, n.nodeId, fromDigits, toDigits, res);
               })
             ).catch(() => null);
 

@@ -38,6 +38,8 @@ interface PingResultItem {
   autoUnblockedBeforeSend?: boolean;
   chatDeleted?: boolean;
   blockedAfterSend?: boolean;
+  deleteError?: string;
+  blockError?: string;
   error?: string;
 }
 
@@ -936,6 +938,27 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
                             {r.blockedAfterSend && (
                               <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">
                                 Blocked
+                              </span>
+                            )}
+                            {!r.chatDeleted && r.deleteError && (
+                              <span
+                                title={r.deleteError}
+                                className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold"
+                              >
+                                Del Warn: {r.deleteError.slice(0, 32)}
+                              </span>
+                            )}
+                            {!r.blockedAfterSend && r.blockError && (
+                              <span
+                                title={r.blockError}
+                                className="px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-semibold"
+                              >
+                                Block Err: {r.blockError.slice(0, 36)}
+                              </span>
+                            )}
+                            {autoClean && !r.chatDeleted && !r.blockedAfterSend && !r.deleteError && !r.blockError && r.fromDigits !== r.toDigits && (
+                              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                                Legacy Worker (Redeploy Needed)
                               </span>
                             )}
                           </div>
