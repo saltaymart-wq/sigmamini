@@ -63,6 +63,7 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
   const [loadingNodes, setLoadingNodes] = useState(false);
   const [serverGroups, setServerGroups] = useState<ServerSessionGroup[]>([]);
   const [activeNumbers, setActiveNumbers] = useState<UniqueNumberItem[]>([]);
+  const [targetSearch, setTargetSearch] = useState('');
 
   const [dispatching, setDispatching] = useState(false);
   const [error, setError] = useState('');
@@ -125,6 +126,44 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
     () => serverGroups.find((s) => s.baseUrl === selectedNodeUrl) || null,
     [serverGroups, selectedNodeUrl]
   );
+
+  const selectedTargetList = useMemo(() => {
+    return toNumbers
+      .split(/[\s,;\n]+/)
+      .map((t) => t.replace(/\D+/g, ''))
+      .filter((d) => d.length >= 7);
+  }, [toNumbers]);
+
+  const toggleTargetNumber = (phone: string) => {
+    const clean = phone.replace(/\D+/g, '');
+    if (!clean) return;
+    const exists = selectedTargetList.includes(clean);
+    if (exists) {
+      const next = selectedTargetList.filter((n) => n !== clean);
+      setToNumbers(next.join('\n'));
+    } else {
+      if (selectedTargetList.length >= 15) {
+        setError('Max 15 target numbers allowed per run.');
+        return;
+      }
+      setError('');
+      setToNumbers([...selectedTargetList, clean].join('\n'));
+    }
+  };
+
+  const filteredTargetCandidates = useMemo(() => {
+    const q = targetSearch.trim().toLowerCase();
+    if (!q) return activeNumbers.slice(0, 60);
+    return activeNumbers
+      .filter(
+        (n) =>
+          n.phone.includes(q) ||
+          n.country.name.toLowerCase().includes(q) ||
+          n.nodes.some((nd) => nd.toLowerCase().includes(q)) ||
+          (n.creatorUsername || '').toLowerCase().includes(q)
+      )
+      .slice(0, 60);
+  }, [activeNumbers, targetSearch]);
 
   const handleDispatch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -366,20 +405,89 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
 
         {/* Target Receiver & Quote */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <label className="text-xs font-bold text-[#141d30] block">
-              2. Target Receiver WhatsApp Number(s)
-            </label>
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <label className="text-xs font-bold text-[#141d30] block">
+                2. Target Receiver WhatsApp Number(s) ({selectedTargetList.length}/15 Selected)
+              </label>
+              <div className="flex items-center gap-1.5">
+                {filteredTargetCandidates.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const pick = filteredTargetCandidates.slice(0, 5).map((n) => n.phone);
+                      setToNumbers(Array.from(new Set([...selectedTargetList, ...pick])).slice(0, 15).join('\n'));
+                    }}
+                    className="px-2 py-0.5 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[10px] font-extrabold cursor-pointer"
+                  >
+                    + First 5
+                  </button>
+                )}
+                {toNumbers.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => setToNumbers('')}
+                    className="px-2 py-0.5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px] font-extrabold cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Paired Numbers Picker (Click to Select With Server Name) */}
+            <div className="p-3 rounded-2xl bg-white/80 border border-[#d6e4f2] space-y-2">
+              <input
+                type="text"
+                value={targetSearch}
+                onChange={(e) => setTargetSearch(e.target.value)}
+                placeholder={`Filter ${activeNumbers.length} paired number(s) or server name (e.g. sigmamd, 923...)`}
+                className="w-full h-8 px-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-semibold text-[#141d30] focus:outline-none focus:border-[#226bff]"
+              />
+              <div className="max-h-36 overflow-y-auto flex flex-wrap gap-1.5 pr-1">
+                {loadingNodes && activeNumbers.length === 0 ? (
+                  <span className="text-[11px] text-[#5c708e] py-1">Loading live paired numbers...</span>
+                ) : filteredTargetCandidates.length === 0 ? (
+                  <span className="text-[11px] text-[#5c708e] py-1">No matching paired sessions found.</span>
+                ) : (
+                  filteredTargetCandidates.map((n) => {
+                    const isPicked = selectedTargetList.includes(n.phone);
+                    const nodeLabel = n.nodes[0] || (n.miniActive ? 'mini' : 'main');
+                    return (
+                      <button
+                        key={n.phone}
+                        type="button"
+                        onClick={() => toggleTargetNumber(n.phone)}
+                        className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                          isPicked
+                            ? 'bg-[#226bff] text-white border-[#226bff] shadow-xs'
+                            : 'bg-white hover:bg-slate-50 text-[#141d30] border-slate-200'
+                        }`}
+                        title={`Server(s): ${n.nodes.join(', ')}`}
+                      >
+                        <span>{n.country.flag}</span>
+                        <span>+{n.phone}</span>
+                        <span
+                          className={`text-[9px] px-1.5 py-0.5 rounded-md font-extrabold ${
+                            isPicked ? 'bg-white/20 text-white' : 'bg-slate-100 text-[#5c708e]'
+                          }`}
+                        >
+                          {nodeLabel}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
             <textarea
-              rows={3}
+              rows={2}
               value={toNumbers}
               onChange={(e) => setToNumbers(e.target.value)}
-              placeholder={'923478936242\n447700900077 (multiple comma or line separated)'}
-              className="w-full p-3.5 rounded-2xl bg-white/90 border border-[#d6e4f2] text-xs font-semibold text-[#141d30] focus:outline-none focus:border-[#226bff]"
+              placeholder="Selected numbers appear here automatically (or type extra numbers)..."
+              className="w-full p-3 rounded-2xl bg-white/90 border border-[#d6e4f2] text-xs font-semibold text-[#141d30] focus:outline-none focus:border-[#226bff]"
             />
-            <p className="text-[11px] text-[#5c708e]">
-              Country code ke sath number daalein (e.g. `923...`, `447...`, `1415...`). Max 15 targets per run.
-            </p>
           </div>
 
           <div className="space-y-2">
