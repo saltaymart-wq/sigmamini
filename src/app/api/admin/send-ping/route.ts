@@ -1,23 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeMasterAdmin } from '@/lib/masterAdminAuth';
-import {
-  getConfiguredEnvWorkerUrls,
-  getConfiguredMainNodes,
-  listAllWorkerNodes
-} from '@/lib/clusterScheduler';
 import { fetchWithClusterSecretFallback, getEffectiveClusterSecret } from '@/lib/security';
 import { cleanWhatsAppDigits } from '@/lib/countryCodes';
+import {
+  canonicalClusterUrl,
+  getAllowedClusterNodes,
+  NodeTarget,
+  postClusterAction
+} from '@/lib/clusterActionClient';
 
 export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
 
 type PingMode = 'single' | 'server' | 'mini_all' | 'main_all' | 'all_clusters';
-
-interface NodeTarget {
-  cluster: 'mini' | 'main';
-  nodeId: string;
-  baseUrl: string;
-}
 
 interface PingResultItem {
   ok: boolean;
@@ -34,93 +29,13 @@ interface PingResultItem {
   error?: string;
 }
 
-function canonicalUrl(rawUrl: string): string {
-  let clean = String(rawUrl || '').trim().replace(/\/+$/, '');
-  if (!clean) return '';
-  if (/^http:\/\/[^/]*\.herokuapp\.com$/i.test(clean)) {
-    clean = clean.replace(/^http:\/\//i, 'https://');
-  }
-  return clean;
-}
-
-function deriveSlug(baseUrl: string, id?: string): string {
-  if (id && !id.startsWith('unidentified-') && !id.startsWith('w-')) return id.slice(0, 48);
-  try {
-    return new URL(baseUrl).hostname.split('.')[0].slice(0, 48);
-  } catch {
-    return baseUrl.slice(0, 48);
-  }
-}
-
-async function getAllowedNodes(): Promise<{
-  all: NodeTarget[];
-  mini: NodeTarget[];
-  main: NodeTarget[];
-  byUrl: Map<string, NodeTarget>;
-}> {
-  const dbWorkers = await listAllWorkerNodes().catch(() => []);
-  const envMini = getConfiguredEnvWorkerUrls();
-  const mainUrls = getConfiguredMainNodes();
-
-  const byUrl = new Map<string, NodeTarget>();
-  const mini: NodeTarget[] = [];
-  const main: NodeTarget[] = [];
-
-  for (const w of dbWorkers) {
-    const u = canonicalUrl(w.base_url);
-    if (!u || byUrl.has(u)) continue;
-    const item: NodeTarget = { cluster: 'mini', nodeId: deriveSlug(u, w.id), baseUrl: u };
-    byUrl.set(u, item);
-    mini.push(item);
-  }
-
-  for (const raw of envMini) {
-    const u = canonicalUrl(raw);
-    if (!u || byUrl.has(u)) continue;
-    const item: NodeTarget = { cluster: 'mini', nodeId: deriveSlug(u), baseUrl: u };
-    byUrl.set(u, item);
-    mini.push(item);
-  }
-
-  for (const raw of mainUrls) {
-    const u = canonicalUrl(raw);
-    if (!u || byUrl.has(u)) continue;
-    const item: NodeTarget = { cluster: 'main', nodeId: deriveSlug(u), baseUrl: u };
-    byUrl.set(u, item);
-    main.push(item);
-  }
-
-  return { all: [...mini, ...main], mini, main, byUrl };
-}
-
 async function postClusterPingAction(
   baseUrl: string,
   payload: Record<string, unknown>,
   timeoutMs = 15000
 ): Promise<Record<string, unknown> | null> {
-  try {
-    const res = await fetchWithClusterSecretFallback(`${baseUrl}/api/cluster-action`, (secret) => ({
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-cluster-secret': secret
-      },
-      body: JSON.stringify({
-        action: 'send_ping_from_session',
-        secret,
-        fromNode: 'master-portal',
-        payload,
-        timestamp: Date.now()
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
-      cache: 'no-store'
-    }));
-
-    const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-    return json;
-  } catch {
-    return null;
-  }
+  const res = await postClusterAction(baseUrl, 'send_ping_from_session', payload, timeoutMs);
+  return res.data;
 }
 
 async function fetchConnectedPhonesFromNode(baseUrl: string, timeoutMs = 9000): Promise<string[]> {
@@ -288,7 +203,7 @@ export async function POST(req: NextRequest) {
     }
 
     const customMessage = String(body.customMessage || body.quote || body.message || '').trim().slice(0, 1000);
-    const pool = await getAllowedNodes();
+    const pool = await getAllowedClusterNodes();
 
     // Verify cluster secret helper initialized
     void getEffectiveClusterSecret();
@@ -305,7 +220,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const requestedUrl = canonicalUrl(String(body.nodeUrl || ''));
+      const requestedUrl = canonicalClusterUrl(String(body.nodeUrl || ''));
       const preferredNode = requestedUrl ? pool.byUrl.get(requestedUrl) : undefined;
       if (requestedUrl && !preferredNode) {
         return NextResponse.json({ success: false, error: 'Invalid or unknown cluster nodeUrl.' }, { status: 403 });
@@ -390,7 +305,7 @@ export async function POST(req: NextRequest) {
         }
       }
     } else if (mode === 'server') {
-      const requestedUrl = canonicalUrl(String(body.nodeUrl || ''));
+      const requestedUrl = canonicalClusterUrl(String(body.nodeUrl || ''));
       const targetNode = requestedUrl ? pool.byUrl.get(requestedUrl) : undefined;
       if (!targetNode) {
         return NextResponse.json(
