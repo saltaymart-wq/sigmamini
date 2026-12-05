@@ -322,31 +322,80 @@ export async function POST(req: NextRequest) {
         }
       }
     } else if (mode === 'server') {
-      const requestedUrl = canonicalClusterUrl(String(body.nodeUrl || ''));
-      const targetNode = requestedUrl ? pool.byUrl.get(requestedUrl) : undefined;
-      if (!targetNode) {
+      const rawUrls = [
+        ...(Array.isArray(body.nodeUrls) ? body.nodeUrls : []),
+        ...(body.nodeUrl ? [body.nodeUrl] : [])
+      ];
+      const uniqueTargets: NodeTarget[] = [];
+      const seenUrls = new Set<string>();
+      for (const raw of rawUrls) {
+        const clean = canonicalClusterUrl(String(raw || ''));
+        if (!clean || seenUrls.has(clean)) continue;
+        const foundNode = pool.byUrl.get(clean);
+        if (!foundNode) {
+          return NextResponse.json(
+            { success: false, error: `Invalid or unknown server URL: ${clean}` },
+            { status: 400 }
+          );
+        }
+        seenUrls.add(clean);
+        uniqueTargets.push(foundNode);
+      }
+
+      if (uniqueTargets.length === 0) {
         return NextResponse.json(
-          { success: false, error: 'Please select a valid Mini or Main server node.' },
+          { success: false, error: 'Please select at least 1 valid Mini or Main server node.' },
           { status: 400 }
         );
       }
-      serversChecked = 1;
-      const hintedPhones = Array.isArray(body.sessionPhones) ? (body.sessionPhones as string[]) : [];
+
+      const cappedTargets = uniqueTargets.slice(0, 60);
+      serversChecked = cappedTargets.length;
+      const hintedMap =
+        body.sessionPhonesByUrl && typeof body.sessionPhonesByUrl === 'object'
+          ? (body.sessionPhonesByUrl as Record<string, unknown>)
+          : {};
+      const singleHinted = Array.isArray(body.sessionPhones) ? (body.sessionPhones as string[]) : [];
+      const startedAt = Date.now();
 
       for (const toDigits of toList) {
-        const nodeResults = await dispatchAllSessionsOnNode(targetNode, toDigits, customMessage, autoClean, hintedPhones);
-        if (nodeResults.length === 0) {
-          results.push({
-            ok: false,
-            found: false,
-            cluster: targetNode.cluster,
-            nodeId: targetNode.nodeId,
-            fromDigits: '-',
-            toDigits,
-            error: `No active connected sessions found on ${targetNode.nodeId}.`
-          });
-        } else {
-          results.push(...nodeResults);
+        for (let i = 0; i < cappedTargets.length; i += 10) {
+          if (Date.now() - startedAt > 48000) break;
+          const batch = cappedTargets.slice(i, i + 10);
+          const chunkResults = await Promise.all(
+            batch.map(async (targetNode) => {
+              const rawNodeHints = hintedMap[targetNode.baseUrl];
+              const nodeHintPhones = Array.isArray(rawNodeHints)
+                ? (rawNodeHints as string[])
+                : cappedTargets.length === 1
+                ? singleHinted
+                : [];
+              const nodeResults = await dispatchAllSessionsOnNode(
+                targetNode,
+                toDigits,
+                customMessage,
+                autoClean,
+                nodeHintPhones
+              );
+              if (nodeResults.length === 0) {
+                return [
+                  {
+                    ok: false,
+                    found: false,
+                    cluster: targetNode.cluster,
+                    nodeId: targetNode.nodeId,
+                    fromDigits: '-',
+                    toDigits,
+                    error: `No active connected sessions found on ${targetNode.nodeId}.`
+                  } as PingResultItem
+                ];
+              }
+              return nodeResults;
+            })
+          );
+          for (const arr of chunkResults) {
+            results.push(...arr);
+          }
         }
       }
     } else {

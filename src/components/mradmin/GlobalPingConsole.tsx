@@ -59,7 +59,8 @@ const PRESET_QUOTES = [
 export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleProps) {
   const [mode, setMode] = useState<PingMode>('server');
   const [fromPhone, setFromPhone] = useState('');
-  const [selectedNodeUrl, setSelectedNodeUrl] = useState('');
+  const [selectedNodeUrls, setSelectedNodeUrls] = useState<string[]>([]);
+  const [serverSearch, setServerSearch] = useState('');
   const [toNumbers, setToNumbers] = useState('');
   const [customMessage, setCustomMessage] = useState('');
   const [autoClean, setAutoClean] = useState(true);
@@ -93,7 +94,7 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
         setActiveNumbers(agg.numbers.filter((n) => n.status === 'connected'));
         const firstActiveMini = agg.sessions.find((s) => s.online && s.numbers.length > 0) || agg.sessions.find((s) => s.online);
         if (firstActiveMini) {
-          setSelectedNodeUrl((prev) => prev || firstActiveMini.baseUrl);
+          setSelectedNodeUrls((prev) => (prev.length > 0 ? prev : [firstActiveMini.baseUrl]));
         }
       }
 
@@ -126,10 +127,39 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
     });
   }, [serverGroups]);
 
-  const selectedServerObj = useMemo(
-    () => serverGroups.find((s) => s.baseUrl === selectedNodeUrl) || null,
-    [serverGroups, selectedNodeUrl]
+  const selectedServerObjs = useMemo(
+    () => serverGroups.filter((s) => selectedNodeUrls.includes(s.baseUrl)),
+    [serverGroups, selectedNodeUrls]
   );
+
+  const filteredServers = useMemo(() => {
+    const q = serverSearch.trim().toLowerCase();
+    if (!q) return sortedServers;
+    return sortedServers.filter(
+      (s) =>
+        s.nodeId.toLowerCase().includes(q) ||
+        s.cluster.toLowerCase().includes(q) ||
+        s.numbers.some((n) => n.phone.includes(q))
+    );
+  }, [sortedServers, serverSearch]);
+
+  const toggleSelectedServer = (baseUrl: string) => {
+    setSelectedNodeUrls((prev) =>
+      prev.includes(baseUrl) ? prev.filter((u) => u !== baseUrl) : [...prev, baseUrl]
+    );
+  };
+
+  const selectedServerActivePairs = useMemo(() => {
+    const out: Array<{ phone: string; flag: string; nodeId: string }> = [];
+    for (const srv of selectedServerObjs) {
+      for (const n of srv.numbers) {
+        if (n.status === 'connected') {
+          out.push({ phone: n.phone, flag: n.country.flag, nodeId: srv.nodeId });
+        }
+      }
+    }
+    return out;
+  }, [selectedServerObjs]);
 
   const selectedTargetList = useMemo(() => {
     return toNumbers
@@ -182,20 +212,22 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
       setError('Single Session mode ke liye sender paired number select ya enter karein.');
       return;
     }
-    if (mode === 'server' && !selectedNodeUrl) {
-      setError('Server Broadcast mode ke liye Mini ya Main server select karein.');
+    if (mode === 'server' && selectedNodeUrls.length === 0) {
+      setError('Kam az kam 1 Mini ya Main server select karein.');
       return;
     }
 
     setDispatching(true);
     try {
       const headers = await getAuthHeaders(true);
-      const sessionPhones =
-        mode === 'server' && selectedServerObj
-          ? selectedServerObj.numbers
-              .filter((n) => n.status === 'connected')
-              .map((n) => n.phone)
-          : undefined;
+      const sessionPhonesByUrl: Record<string, string[]> = {};
+      if (mode === 'server') {
+        for (const srv of selectedServerObjs) {
+          sessionPhonesByUrl[srv.baseUrl] = srv.numbers
+            .filter((n) => n.status === 'connected')
+            .map((n) => n.phone);
+        }
+      }
 
       const res = await fetch('/api/admin/send-ping', {
         method: 'POST',
@@ -203,8 +235,8 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
         body: JSON.stringify({
           mode,
           fromPhone: mode === 'single' ? fromPhone.trim() : undefined,
-          nodeUrl: mode === 'server' ? selectedNodeUrl : undefined,
-          sessionPhones,
+          nodeUrls: mode === 'server' ? selectedNodeUrls : undefined,
+          sessionPhonesByUrl: mode === 'server' ? sessionPhonesByUrl : undefined,
           toNumbers: toNumbers.trim(),
           customMessage: customMessage.trim(),
           autoClean
@@ -279,10 +311,10 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
             >
               <div className="flex items-center gap-2 text-xs font-black">
                 <Server className="w-4 h-4 text-[#226bff]" />
-                <span>Full Server (All Pairs)</span>
+                <span>Select Servers (1 or More)</span>
               </div>
               <p className="text-[11px] opacity-80 mt-1">
-                1 Mini/Main server ke saare 2-3+ paired numbers se ek sath send karein.
+                1 ya multiple Mini/Main servers select karke sab pairs se ek sath send karein.
               </p>
             </button>
 
@@ -375,34 +407,119 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
         )}
 
         {mode === 'server' && (
-          <div className="space-y-2 text-xs">
-            <label className="font-bold text-[#141d30] block">
-              Select Target Server Node (Sends from ALL connected sessions on this server)
-            </label>
-            <select
-              value={selectedNodeUrl}
-              onChange={(e) => setSelectedNodeUrl(e.target.value)}
-              className="w-full h-11 px-3.5 rounded-xl bg-white/90 border border-[#d6e4f2] text-xs font-bold text-[#141d30]"
-            >
-              <option value="">-- Choose Mini or Main Server --</option>
-              {sortedServers.map((s) => (
-                <option key={s.baseUrl} value={s.baseUrl}>
-                  [{s.cluster.toUpperCase()}] {s.nodeId} — {s.online ? `${s.liveActiveCount} live pair(s)` : 'Offline'} ({s.ramMb} MB)
-                </option>
-              ))}
-            </select>
-            {selectedServerObj && selectedServerObj.numbers.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {selectedServerObj.numbers
-                  .filter((n) => n.status === 'connected')
-                  .map((n) => (
-                    <span
-                      key={n.phone}
-                      className="px-2.5 py-1 rounded-full bg-emerald-100/90 text-emerald-900 border border-emerald-300 text-[11px] font-bold"
+          <div className="space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="font-bold text-[#141d30]">
+                Select 1 or More Server Nodes ({selectedNodeUrls.length} Selected · {selectedServerActivePairs.length} Live Pairs)
+              </label>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const top3 = sortedServers
+                      .filter((s) => s.online && s.liveActiveCount > 0)
+                      .slice(0, 3)
+                      .map((s) => s.baseUrl);
+                    setSelectedNodeUrls(top3);
+                  }}
+                  className="px-2.5 py-1 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[10px] font-extrabold cursor-pointer"
+                >
+                  Top 3 Active
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const allOnlineMini = sortedServers
+                      .filter((s) => s.cluster === 'mini' && s.online && s.liveActiveCount > 0)
+                      .slice(0, 50)
+                      .map((s) => s.baseUrl);
+                    setSelectedNodeUrls(allOnlineMini);
+                  }}
+                  className="px-2.5 py-1 rounded-full bg-[#226bff]/10 hover:bg-[#226bff]/20 text-[#226bff] text-[10px] font-extrabold cursor-pointer"
+                >
+                  All Active Mini
+                </button>
+                {selectedNodeUrls.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedNodeUrls([])}
+                    className="px-2.5 py-1 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px] font-extrabold cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-white/80 border border-[#d6e4f2] space-y-2">
+              <input
+                type="text"
+                value={serverSearch}
+                onChange={(e) => setServerSearch(e.target.value)}
+                placeholder="Search server (e.g. sigmamd35, mini-1, s3, or phone number)..."
+                className="w-full h-9 px-3 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-[#141d30] focus:outline-none focus:border-[#226bff]"
+              />
+              <div className="max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pr-1">
+                {filteredServers.map((s) => {
+                  const isSelected = selectedNodeUrls.includes(s.baseUrl);
+                  return (
+                    <button
+                      key={s.baseUrl}
+                      type="button"
+                      onClick={() => toggleSelectedServer(s.baseUrl)}
+                      className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                        isSelected
+                          ? 'bg-[#226bff] text-white border-[#226bff] shadow-xs'
+                          : 'bg-white hover:bg-slate-50 text-[#141d30] border-slate-200'
+                      }`}
                     >
-                      {n.country.flag} +{n.phone}
-                    </span>
-                  ))}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`text-[9px] px-1.5 py-0.5 rounded font-black uppercase ${
+                              isSelected
+                                ? 'bg-white/20 text-white'
+                                : s.cluster === 'mini'
+                                ? 'bg-sky-100 text-sky-800'
+                                : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            {s.cluster}
+                          </span>
+                          <span className="font-extrabold text-[11px] truncate">{s.nodeId}</span>
+                        </div>
+                        <p className={`text-[10px] mt-0.5 ${isSelected ? 'text-white/85' : 'text-[#5c708e]'}`}>
+                          {s.online ? `${s.liveActiveCount} live pair(s) · ${s.ramMb} MB` : 'Offline'}
+                        </p>
+                      </div>
+                      <span
+                        className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 text-[10px] font-black ${
+                          isSelected ? 'bg-white text-[#226bff] border-white' : 'border-slate-300'
+                        }`}
+                      >
+                        {isSelected ? '✓' : ''}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {selectedServerActivePairs.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto pt-0.5">
+                {selectedServerActivePairs.slice(0, 40).map((item, idx) => (
+                  <span
+                    key={`${item.nodeId}-${item.phone}-${idx}`}
+                    className="px-2.5 py-0.5 rounded-full bg-emerald-100/90 text-emerald-900 border border-emerald-300 text-[11px] font-bold"
+                  >
+                    {item.flag} +{item.phone} <span className="opacity-70">({item.nodeId})</span>
+                  </span>
+                ))}
+                {selectedServerActivePairs.length > 40 && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold">
+                    +{selectedServerActivePairs.length - 40} more
+                  </span>
+                )}
               </div>
             )}
           </div>
