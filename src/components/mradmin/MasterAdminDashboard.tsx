@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabaseClients';
 import LiveSessionsCountryPanel from './LiveSessionsCountryPanel';
+import GlobalPingConsole from './GlobalPingConsole';
 
 export interface CreatorItem {
   id: string;
@@ -100,7 +101,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
   const [syncingWorkers, setSyncingWorkers] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [tabFilter, setTabFilter] = useState<'all' | 'free' | 'pro' | 'unlimited' | 'banned'>('all');
-  const [sectionTab, setSectionTab] = useState<'live' | 'creators'>('live');
+  const [sectionTab, setSectionTab] = useState<'live' | 'ping' | 'creators'>('live');
 
   const getAuthHeaders = useCallback(async (includeJson = false) => {
     const headers: Record<string, string> = {};
@@ -520,6 +521,18 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
         </button>
         <button
           type="button"
+          onClick={() => setSectionTab('ping')}
+          className={`flex-1 min-w-[200px] h-10 px-4 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition ${
+            sectionTab === 'ping'
+              ? 'cta-liquid-btn text-white shadow-md'
+              : 'text-[#3d506b] hover:bg-white/60'
+          }`}
+        >
+          <Zap className="w-4 h-4" />
+          <span>Global Ping &amp; Quote</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setSectionTab('creators')}
           className={`flex-1 min-w-[200px] h-10 px-4 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition ${
             sectionTab === 'creators'
@@ -534,6 +547,8 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
 
       {sectionTab === 'live' ? (
         <LiveSessionsCountryPanel getAuthHeaders={getAuthHeaders} />
+      ) : sectionTab === 'ping' ? (
+        <GlobalPingConsole getAuthHeaders={getAuthHeaders} />
       ) : (
         <div className="space-y-5">
       {/* Security & Anti-Abuse Controls */}
