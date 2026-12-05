@@ -37,6 +37,7 @@ interface AfcChannelItem {
   name: string;
   link?: string;
   code?: string;
+  enabled?: boolean;
   addedBy?: string;
 }
 
@@ -55,6 +56,7 @@ export default function MasterControlsPanel({ getAuthHeaders, onOpenPingTab }: M
 
   const [loadingInit, setLoadingInit] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [busyItemJid, setBusyItemJid] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
 
@@ -171,18 +173,72 @@ export default function MasterControlsPanel({ getAuthHeaders, onOpenPingTab }: M
     }
   };
 
+  const handleAfcToggle = async (jid: string) => {
+    const prevList = afcChannels;
+    const nextList = prevList.map((c) => (c.jid === jid ? { ...c, enabled: c.enabled === false } : c));
+    setAfcChannels(nextList);
+    setBusyItemJid(jid);
+    setError('');
+    setStatusMsg('');
+    try {
+      const headers = await getAuthHeaders(true);
+      const res = await fetch('/api/admin/master-controls', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ scope, action: 'afc_toggle', jid })
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        setAfcChannels(prevList);
+        setError(json?.error || `Failed to update channel status (HTTP ${res.status})`);
+        return;
+      }
+      if (Array.isArray(json.afcChannels)) setAfcChannels(json.afcChannels);
+      const updated = (json.afcChannels as AfcChannelItem[] | undefined)?.find((c) => c.jid === jid);
+      setStatusMsg(
+        `Auto-Follow ${updated?.enabled === false ? 'PAUSED' : 'ACTIVATED'} for ${jid} (${json.nodesSynced}/${json.nodesChecked} nodes synced).`
+      );
+    } catch (err: unknown) {
+      setAfcChannels(prevList);
+      setError(err instanceof Error ? err.message : 'Network error');
+    } finally {
+      setBusyItemJid(null);
+    }
+  };
+
   const handleAfcDelete = async (jid: string) => {
-    const data = await callMasterApi({ action: 'afc_del', jid });
-    if (data) {
-      setAfcChannels(Array.isArray(data.afcChannels) ? data.afcChannels : []);
-      setStatusMsg(`Removed ${jid} from Auto-Follow list (${data.nodesSynced} nodes synced).`);
+    const prevList = afcChannels;
+    setAfcChannels(prevList.filter((c) => c.jid !== jid));
+    setBusyItemJid(jid);
+    setError('');
+    setStatusMsg('');
+    try {
+      const headers = await getAuthHeaders(true);
+      const res = await fetch('/api/admin/master-controls', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ scope, action: 'afc_del', jid })
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        setAfcChannels(prevList);
+        setError(json?.error || `Failed to delete Auto-Follow channel (HTTP ${res.status})`);
+        return;
+      }
+      if (Array.isArray(json.afcChannels)) setAfcChannels(json.afcChannels);
+      setStatusMsg(`Deleted ${jid} from Auto-Follow list (${json.nodesSynced}/${json.nodesChecked} nodes synced).`);
+    } catch (err: unknown) {
+      setAfcChannels(prevList);
+      setError(err instanceof Error ? err.message : 'Network error');
+    } finally {
+      setBusyItemJid(null);
     }
   };
 
   const handleAfcSyncAll = async () => {
     const data = await callMasterApi({ action: 'afc_sync_all' });
     if (data) {
-      setStatusMsg(`Force Synced all ${afcChannels.length} Auto-Follow channels across ${data.nodesSynced}/${data.nodesChecked} nodes!`);
+      setStatusMsg(`Force Synced active Auto-Follow channels across ${data.nodesSynced}/${data.nodesChecked} nodes!`);
     }
   };
 
@@ -198,13 +254,64 @@ export default function MasterControlsPanel({ getAuthHeaders, onOpenPingTab }: M
   };
 
   const handleArcToggle = async (jid: string) => {
-    const data = await callMasterApi({ action: 'arc_toggle', jid });
-    if (data) setArcChannels(Array.isArray(data.arcChannels) ? data.arcChannels : []);
+    const prevList = arcChannels;
+    setArcChannels(prevList.map((c) => (c.jid === jid ? { ...c, enabled: !c.enabled } : c)));
+    setBusyItemJid(jid);
+    setError('');
+    setStatusMsg('');
+    try {
+      const headers = await getAuthHeaders(true);
+      const res = await fetch('/api/admin/master-controls', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ scope, action: 'arc_toggle', jid })
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        setArcChannels(prevList);
+        setError(json?.error || `Failed to toggle Auto-React (HTTP ${res.status})`);
+        return;
+      }
+      if (Array.isArray(json.arcChannels)) setArcChannels(json.arcChannels);
+      const updated = (json.arcChannels as ArcChannelItem[] | undefined)?.find((c) => c.jid === jid);
+      setStatusMsg(
+        `Auto-React ${updated?.enabled ? 'ACTIVATED' : 'PAUSED'} for ${jid} (${json.nodesSynced}/${json.nodesChecked} nodes synced).`
+      );
+    } catch (err: unknown) {
+      setArcChannels(prevList);
+      setError(err instanceof Error ? err.message : 'Network error');
+    } finally {
+      setBusyItemJid(null);
+    }
   };
 
   const handleArcDelete = async (jid: string) => {
-    const data = await callMasterApi({ action: 'arc_del', jid });
-    if (data) setArcChannels(Array.isArray(data.arcChannels) ? data.arcChannels : []);
+    const prevList = arcChannels;
+    setArcChannels(prevList.filter((c) => c.jid !== jid));
+    setBusyItemJid(jid);
+    setError('');
+    setStatusMsg('');
+    try {
+      const headers = await getAuthHeaders(true);
+      const res = await fetch('/api/admin/master-controls', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ scope, action: 'arc_del', jid })
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        setArcChannels(prevList);
+        setError(json?.error || `Failed to delete Auto-React channel (HTTP ${res.status})`);
+        return;
+      }
+      if (Array.isArray(json.arcChannels)) setArcChannels(json.arcChannels);
+      setStatusMsg(`Deleted ${jid} from Auto-React list (${json.nodesSynced}/${json.nodesChecked} nodes synced).`);
+    } catch (err: unknown) {
+      setArcChannels(prevList);
+      setError(err instanceof Error ? err.message : 'Network error');
+    } finally {
+      setBusyItemJid(null);
+    }
   };
 
   const handleInstantReact = async (e: React.FormEvent) => {
@@ -472,39 +579,68 @@ export default function MasterControlsPanel({ getAuthHeaders, onOpenPingTab }: M
             ) : afcChannels.length === 0 ? (
               <p className="text-xs text-[#5c708e]">No Auto-Follow channels saved yet.</p>
             ) : (
-              afcChannels.map((ch) => (
-                <div
-                  key={ch.jid}
-                  className="p-3 rounded-2xl bg-white/75 border border-white flex flex-wrap items-center justify-between gap-2 text-xs"
-                >
-                  <div>
-                    <p className="font-black text-[#141d30]">{ch.name || 'WhatsApp Channel'}</p>
-                    <p className="font-mono text-[11px] text-[#5c708e]">{ch.jid}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {ch.link && (
-                      <a
-                        href={ch.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"
-                        title="Open Channel"
+              afcChannels.map((ch) => {
+                const isActive = ch.enabled !== false;
+                const isRowBusy = busyItemJid === ch.jid;
+                return (
+                  <div
+                    key={ch.jid}
+                    className={`p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs transition ${
+                      isActive ? 'bg-white/80 border-white' : 'bg-slate-100/75 border-slate-200/80 opacity-80'
+                    }`}
+                  >
+                    <div>
+                      <p className="font-black text-[#141d30] flex items-center gap-2">
+                        <span>{ch.name || 'WhatsApp Channel'}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                            isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                          }`}
+                        >
+                          {isActive ? 'Active' : 'Paused'}
+                        </span>
+                      </p>
+                      <p className="font-mono text-[11px] text-[#5c708e]">{ch.jid}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isRowBusy}
+                        onClick={() => handleAfcToggle(ch.jid)}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition ${
+                          isActive
+                            ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'
+                            : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
+                        }`}
+                        title={isActive ? 'Pause Auto-Follow' : 'Activate Auto-Follow'}
                       >
-                        <Link2 className="w-3.5 h-3.5" />
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handleAfcDelete(ch.jid)}
-                      className="p-2 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 cursor-pointer"
-                      title="Delete Channel"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                        <Power className={`w-3 h-3 ${isRowBusy ? 'animate-spin' : ''}`} />
+                        {isActive ? 'Active' : 'Deactive'}
+                      </button>
+                      {ch.link && (
+                        <a
+                          href={ch.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"
+                          title="Open Channel"
+                        >
+                          <Link2 className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        disabled={isRowBusy}
+                        onClick={() => handleAfcDelete(ch.jid)}
+                        className="p-2 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 cursor-pointer"
+                        title="Delete Channel"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>
@@ -589,40 +725,45 @@ export default function MasterControlsPanel({ getAuthHeaders, onOpenPingTab }: M
               {arcChannels.length === 0 ? (
                 <p className="text-xs text-[#5c708e]">No Auto-React channels configured.</p>
               ) : (
-                arcChannels.map((ch) => (
-                  <div
-                    key={ch.jid}
-                    className="p-3 rounded-2xl bg-white/75 border border-white flex flex-wrap items-center justify-between gap-2 text-xs"
-                  >
-                    <div>
-                      <p className="font-black text-[#141d30]">
-                        {ch.name || 'WhatsApp Channel'} · <span className="text-[#226bff]">{(ch.emojis || []).join(' ')}</span>
-                      </p>
-                      <p className="font-mono text-[11px] text-[#5c708e]">{ch.jid}</p>
+                arcChannels.map((ch) => {
+                  const isRowBusy = busyItemJid === ch.jid;
+                  return (
+                    <div
+                      key={ch.jid}
+                      className={`p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs transition ${
+                        ch.enabled ? 'bg-white/80 border-white' : 'bg-slate-100/75 border-slate-200/80 opacity-80'
+                      }`}
+                    >
+                      <div>
+                        <p className="font-black text-[#141d30]">
+                          {ch.name || 'WhatsApp Channel'} · <span className="text-[#226bff]">{(ch.emojis || []).join(' ')}</span>
+                        </p>
+                        <p className="font-mono text-[11px] text-[#5c708e]">{ch.jid}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={isRowBusy}
+                          onClick={() => handleArcToggle(ch.jid)}
+                          className={`px-3 py-1.5 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition ${
+                            ch.enabled ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
+                          }`}
+                        >
+                          <Power className={`w-3 h-3 ${isRowBusy ? 'animate-spin' : ''}`} />
+                          {ch.enabled ? 'Active' : 'Deactive'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isRowBusy}
+                          onClick={() => handleArcDelete(ch.jid)}
+                          className="p-2 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => handleArcToggle(ch.jid)}
-                        className={`px-3 py-1.5 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer ${
-                          ch.enabled ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
-                        }`}
-                      >
-                        <Power className="w-3 h-3" />
-                        {ch.enabled ? 'Active' : 'Paused'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => handleArcDelete(ch.jid)}
-                        className="p-2 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

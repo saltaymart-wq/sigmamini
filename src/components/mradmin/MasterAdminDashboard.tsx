@@ -103,6 +103,17 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
   const [searchQuery, setSearchQuery] = useState('');
   const [tabFilter, setTabFilter] = useState<'all' | 'free' | 'pro' | 'unlimited' | 'banned'>('all');
   const [sectionTab, setSectionTab] = useState<'live' | 'controls' | 'ping' | 'creators'>('live');
+  const [visitedTabs, setVisitedTabs] = useState<Record<'live' | 'controls' | 'ping' | 'creators', boolean>>({
+    live: true,
+    controls: false,
+    ping: false,
+    creators: false
+  });
+
+  const switchSectionTab = useCallback((tab: 'live' | 'controls' | 'ping' | 'creators') => {
+    setSectionTab(tab);
+    setVisitedTabs((prev) => (prev[tab] ? prev : { ...prev, [tab]: true }));
+  }, []);
 
   const getAuthHeaders = useCallback(async (includeJson = false) => {
     const headers: Record<string, string> = {};
@@ -510,7 +521,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
       <div className="frosted-ios-card rounded-2xl p-2 flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => setSectionTab('live')}
+          onClick={() => switchSectionTab('live')}
           className={`flex-1 min-w-[200px] h-10 px-4 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition ${
             sectionTab === 'live'
               ? 'cta-liquid-btn text-white shadow-md'
@@ -522,7 +533,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
         </button>
         <button
           type="button"
-          onClick={() => setSectionTab('controls')}
+          onClick={() => switchSectionTab('controls')}
           className={`flex-1 min-w-[180px] h-10 px-4 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition ${
             sectionTab === 'controls'
               ? 'cta-liquid-btn text-white shadow-md'
@@ -534,7 +545,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
         </button>
         <button
           type="button"
-          onClick={() => setSectionTab('ping')}
+          onClick={() => switchSectionTab('ping')}
           className={`flex-1 min-w-[200px] h-10 px-4 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition ${
             sectionTab === 'ping'
               ? 'cta-liquid-btn text-white shadow-md'
@@ -546,7 +557,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
         </button>
         <button
           type="button"
-          onClick={() => setSectionTab('creators')}
+          onClick={() => switchSectionTab('creators')}
           className={`flex-1 min-w-[200px] h-10 px-4 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition ${
             sectionTab === 'creators'
               ? 'cta-liquid-btn text-white shadow-md'
@@ -558,17 +569,29 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
         </button>
       </div>
 
-      {sectionTab === 'live' ? (
-        <LiveSessionsCountryPanel getAuthHeaders={getAuthHeaders} />
-      ) : sectionTab === 'controls' ? (
-        <MasterControlsPanel
-          getAuthHeaders={getAuthHeaders}
-          onOpenPingTab={() => setSectionTab('ping')}
-        />
-      ) : sectionTab === 'ping' ? (
-        <GlobalPingConsole getAuthHeaders={getAuthHeaders} />
-      ) : (
-        <div className="space-y-5">
+      {visitedTabs.live && (
+        <div className={sectionTab === 'live' ? 'block' : 'hidden'}>
+          <LiveSessionsCountryPanel getAuthHeaders={getAuthHeaders} />
+        </div>
+      )}
+
+      {visitedTabs.controls && (
+        <div className={sectionTab === 'controls' ? 'block' : 'hidden'}>
+          <MasterControlsPanel
+            getAuthHeaders={getAuthHeaders}
+            onOpenPingTab={() => switchSectionTab('ping')}
+          />
+        </div>
+      )}
+
+      {visitedTabs.ping && (
+        <div className={sectionTab === 'ping' ? 'block' : 'hidden'}>
+          <GlobalPingConsole getAuthHeaders={getAuthHeaders} />
+        </div>
+      )}
+
+      {visitedTabs.creators && (
+        <div className={sectionTab === 'creators' ? 'space-y-5' : 'hidden'}>
       {/* Security & Anti-Abuse Controls */}
       <div className="frosted-ios-card rounded-[28px] p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">

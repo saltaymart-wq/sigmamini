@@ -177,34 +177,31 @@ export async function resolveChannelAcrossCluster(
     return { jid: null, name: '', code: null, serverId: parsed.serverId, canonicalLink: '' };
   }
 
-  // Query top Main + Mini nodes in parallel waves to resolve invite code -> numeric @newsletter JID
-  const samplePool = nodes.slice(0, 30);
-  for (let i = 0; i < samplePool.length; i += 10) {
-    const batch = samplePool.slice(i, i + 10);
-    const resolved = await Promise.any(
-      batch.map(async (node) => {
-        const r = await postClusterAction(
-          node.baseUrl,
-          'resolve_channel',
-          { code: parsed.code, noRelay: true },
-          6500
-        );
-        const jid = r.data?.jid ? String(r.data.jid).trim() : '';
-        if (r.ok && /^\d+@newsletter$/i.test(jid)) {
-          return {
-            jid: jid.toLowerCase(),
-            name: String(r.data?.name || 'WhatsApp Channel'),
-            code: parsed.code,
-            serverId: parsed.serverId,
-            canonicalLink: parsed.canonicalLink
-          };
-        }
-        throw new Error('unresolved');
-      })
-    ).catch(() => null);
+  // Race top Main + Mini nodes in a fast single wave (4s timeout)
+  const samplePool = nodes.slice(0, 20);
+  const resolved = await Promise.any(
+    samplePool.map(async (node) => {
+      const r = await postClusterAction(
+        node.baseUrl,
+        'resolve_channel',
+        { code: parsed.code, noRelay: true },
+        4000
+      );
+      const jid = r.data?.jid ? String(r.data.jid).trim() : '';
+      if (r.ok && /^\d+@newsletter$/i.test(jid)) {
+        return {
+          jid: jid.toLowerCase(),
+          name: String(r.data?.name || 'WhatsApp Channel'),
+          code: parsed.code,
+          serverId: parsed.serverId,
+          canonicalLink: parsed.canonicalLink
+        };
+      }
+      throw new Error('unresolved');
+    })
+  ).catch(() => null);
 
-    if (resolved) return resolved;
-  }
+  if (resolved) return resolved;
 
   return {
     jid: null,
@@ -221,9 +218,9 @@ export async function dispatchClusterBatchAction(
   payloadBuilder: (node: NodeTarget, idx: number) => Record<string, unknown>,
   options?: { batchSize?: number; timeoutMs?: number; maxDurationMs?: number }
 ): Promise<Array<{ node: NodeTarget; ok: boolean; data: Record<string, unknown> | null }>> {
-  const batchSize = options?.batchSize || 20;
-  const timeoutMs = options?.timeoutMs || 18000;
-  const maxDurationMs = options?.maxDurationMs || 48000;
+  const batchSize = options?.batchSize || 45;
+  const timeoutMs = options?.timeoutMs || 7000;
+  const maxDurationMs = options?.maxDurationMs || 18000;
   const startedAt = Date.now();
 
   const out: Array<{ node: NodeTarget; ok: boolean; data: Record<string, unknown> | null }> = [];

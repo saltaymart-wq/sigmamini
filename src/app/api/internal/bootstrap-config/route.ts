@@ -42,10 +42,21 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    const filteredControls = controls
+      ? {
+          ...controls,
+          mandatory_afc_channels: Array.isArray(controls.mandatory_afc_channels)
+            ? controls.mandatory_afc_channels.filter(
+                (c: { enabled?: boolean } | null) => c && c.enabled !== false
+              )
+            : []
+        }
+      : null;
+
     return NextResponse.json(
       {
         success: true,
-        platformControls: controls || null,
+        platformControls: filteredControls,
         ...(creatorPayload ? { creator: creatorPayload } : {})
       },
       { headers: { 'Cache-Control': 'no-store' } }

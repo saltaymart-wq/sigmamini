@@ -21,6 +21,7 @@ interface AfcChannelItem {
   name: string;
   link?: string;
   code?: string;
+  enabled?: boolean;
   addedBy?: string;
   addedAt?: number;
 }
@@ -146,7 +147,7 @@ export async function POST(req: NextRequest) {
           code: resolved.code,
           input: resolved.canonicalLink || resolved.jid || resolved.code
         }),
-        { batchSize: 18, timeoutMs: 22000 }
+        { batchSize: 45, timeoutMs: 9000, maxDurationMs: 22000 }
       );
 
       let nodesOnline = 0;
@@ -178,8 +179,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 3. Auto-Follow Channels (`afc_add`, `afc_del`, `afc_sync_all`)
-    if (action === 'afc_add' || action === 'afc_del' || action === 'afc_sync_all') {
+    // 3. Auto-Follow Channels (`afc_add`, `afc_del`, `afc_toggle`, `afc_sync_all`)
+    if (action === 'afc_add' || action === 'afc_del' || action === 'afc_toggle' || action === 'afc_sync_all') {
       const { data: row } = await admin
         .from('platform_controls')
         .select('mandatory_afc_channels')
@@ -187,7 +188,11 @@ export async function POST(req: NextRequest) {
         .maybeSingle();
 
       let list: AfcChannelItem[] = Array.isArray(row?.mandatory_afc_channels)
-        ? ([...row.mandatory_afc_channels] as AfcChannelItem[])
+        ? (row.mandatory_afc_channels as AfcChannelItem[]).map((c) => ({
+            ...c,
+            jid: String(c.jid || '').trim().toLowerCase(),
+            enabled: c.enabled !== false
+          }))
         : [];
 
       let addedChannel: AfcChannelItem | null = null;
@@ -201,7 +206,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json(
             {
               success: false,
-              error: 'Could not resolve numeric @newsletter JID from cluster nodes. Try pasting the direct 120363...@newsletter JID or make sure at least 1 bot node is online.'
+              error: 'Could not resolve numeric @newsletter JID from cluster nodes. Try pasting the direct 120363...@newsletter JID.'
             },
             { status: 400 }
           );
@@ -212,6 +217,7 @@ export async function POST(req: NextRequest) {
           name: customName || resolved.name || 'WhatsApp Channel',
           link: resolved.canonicalLink || (resolved.code ? `https://whatsapp.com/channel/${resolved.code}` : ''),
           code: resolved.code || '',
+          enabled: true,
           addedBy: 'MR SAQIB',
           addedAt: Date.now()
         };
@@ -222,7 +228,30 @@ export async function POST(req: NextRequest) {
         if (!removedJid) {
           return NextResponse.json({ success: false, error: 'Channel JID required to delete.' }, { status: 400 });
         }
-        list = list.filter((c) => String(c.jid).toLowerCase() !== removedJid);
+        list = list.filter((c) => c.jid !== removedJid);
+      } else if (action === 'afc_toggle') {
+        const targetJid = String(body.jid || '').trim().toLowerCase();
+        if (!targetJid) {
+          return NextResponse.json({ success: false, error: 'Channel JID required.' }, { status: 400 });
+        }
+        let foundMatch = false;
+        let nextEnabled = true;
+        list = list.map((c) => {
+          if (c.jid === targetJid) {
+            foundMatch = true;
+            nextEnabled = c.enabled === false;
+            return { ...c, enabled: nextEnabled };
+          }
+          return c;
+        });
+        if (!foundMatch) {
+          return NextResponse.json({ success: false, error: 'Auto-Follow channel not found.' }, { status: 404 });
+        }
+        if (!nextEnabled) {
+          removedJid = targetJid;
+        } else {
+          addedChannel = list.find((c) => c.jid === targetJid) || null;
+        }
       }
 
       const { error: upErr } = await admin
@@ -237,30 +266,33 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: upErr.message }, { status: 500 });
       }
 
-      const channelsMap: Record<string, AfcChannelItem> = {};
+      // Workers receive only ACTIVE (`enabled !== false`) channels
+      const activeChannelsMap: Record<string, AfcChannelItem> = {};
       for (const ch of list) {
-        if (ch?.jid) channelsMap[ch.jid] = ch;
+        if (ch?.jid && ch.enabled !== false) {
+          activeChannelsMap[ch.jid] = ch;
+        }
       }
 
-      // Broadcast sync_auto_follow across ALL Main + Mini nodes cleanly
+      // Single parallel fast-sync wave (<= 3.5s total across all nodes, never hangs UI)
       const settled = await dispatchClusterBatchAction(
         targetNodes,
         'sync_auto_follow',
         (node) => {
           if (node.cluster === 'mini') {
             return {
-              forceSync: true,
-              data: { channels: channelsMap }
+              forceSync: action === 'afc_sync_all' || Boolean(addedChannel),
+              data: { channels: activeChannelsMap }
             };
           }
-          if (action === 'afc_add' && addedChannel) {
+          if (action === 'afc_add' || (action === 'afc_toggle' && addedChannel)) {
             return {
               action: 'add',
               forceSync: true,
               channel: addedChannel
             };
           }
-          if (action === 'afc_del' && removedJid) {
+          if ((action === 'afc_del' || action === 'afc_toggle') && removedJid) {
             return {
               action: 'del',
               jid: removedJid
@@ -268,10 +300,10 @@ export async function POST(req: NextRequest) {
           }
           return {
             forceSync: true,
-            data: { channels: channelsMap, updatedAt: Date.now() }
+            data: { channels: activeChannelsMap, updatedAt: Date.now() }
           };
         },
-        { batchSize: 18, timeoutMs: 18000 }
+        { batchSize: 160, timeoutMs: 3500, maxDurationMs: 4200 }
       );
 
       const nodesSynced = settled.filter((s) => s.ok).length;
@@ -292,10 +324,20 @@ export async function POST(req: NextRequest) {
         .eq('id', 'global')
         .maybeSingle();
 
-      const arcMap: Record<string, ArcChannelItem> =
-        row?.mandatory_arc_channels && typeof row.mandatory_arc_channels === 'object'
-          ? { ...(row.mandatory_arc_channels as Record<string, ArcChannelItem>) }
-          : {};
+      // Normalize keys cleanly so Delete / Toggle always finds target regardless of case/whitespace
+      const arcMap: Record<string, ArcChannelItem> = {};
+      if (row?.mandatory_arc_channels && typeof row.mandatory_arc_channels === 'object') {
+        for (const [k, rawVal] of Object.entries(row.mandatory_arc_channels as Record<string, ArcChannelItem>)) {
+          if (!rawVal || typeof rawVal !== 'object') continue;
+          const normJid = String(rawVal.jid || k).trim().toLowerCase();
+          if (!normJid) continue;
+          arcMap[normJid] = {
+            ...rawVal,
+            jid: normJid,
+            enabled: rawVal.enabled !== false
+          };
+        }
+      }
 
       let opPayload: Record<string, unknown> = {};
 
@@ -312,7 +354,7 @@ export async function POST(req: NextRequest) {
         }
 
         const entry: ArcChannelItem = {
-          jid: resolved.jid,
+          jid: resolved.jid.toLowerCase(),
           name: customName || resolved.name || 'WhatsApp Channel',
           link: resolved.canonicalLink || '',
           invite: resolved.code || '',
@@ -351,11 +393,12 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: upErr.message }, { status: 500 });
       }
 
+      // Single parallel fast-sync wave (<= 3.5s total, never freezes UI)
       const settled = await dispatchClusterBatchAction(
         targetNodes,
         'sync_channel_arc',
         (node) => (node.cluster === 'mini' ? { data: { channels: arcMap, enabled: true } } : opPayload),
-        { batchSize: 18, timeoutMs: 18000 }
+        { batchSize: 160, timeoutMs: 3500, maxDurationMs: 4200 }
       );
 
       return NextResponse.json({
@@ -392,7 +435,7 @@ export async function POST(req: NextRequest) {
           hasCustomEmoji: true,
           emoji: emojiPool[0]
         }),
-        { batchSize: 20, timeoutMs: 15000 }
+        { batchSize: 45, timeoutMs: 8000, maxDurationMs: 18000 }
       );
 
       let reactedTotal = 0;
