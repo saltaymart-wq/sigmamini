@@ -403,12 +403,12 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
           </div>
         )}
 
-        {/* Target Receiver & Quote */}
+        {/* Target Receiver & Quote (Balanced 2-Column Input Row) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <label className="text-xs font-bold text-[#141d30] block">
-                2. Target Receiver WhatsApp Number(s) ({selectedTargetList.length}/15 Selected)
+                2. Target Receiver WhatsApp Number(s) ({selectedTargetList.length}/15)
               </label>
               <div className="flex items-center gap-1.5">
                 {filteredTargetCandidates.length > 0 && (
@@ -434,60 +434,16 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
                 )}
               </div>
             </div>
-
-            {/* Paired Numbers Picker (Click to Select With Server Name) */}
-            <div className="p-3 rounded-2xl bg-white/80 border border-[#d6e4f2] space-y-2">
-              <input
-                type="text"
-                value={targetSearch}
-                onChange={(e) => setTargetSearch(e.target.value)}
-                placeholder={`Filter ${activeNumbers.length} paired number(s) or server name (e.g. sigmamd, 923...)`}
-                className="w-full h-8 px-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-semibold text-[#141d30] focus:outline-none focus:border-[#226bff]"
-              />
-              <div className="max-h-36 overflow-y-auto flex flex-wrap gap-1.5 pr-1">
-                {loadingNodes && activeNumbers.length === 0 ? (
-                  <span className="text-[11px] text-[#5c708e] py-1">Loading live paired numbers...</span>
-                ) : filteredTargetCandidates.length === 0 ? (
-                  <span className="text-[11px] text-[#5c708e] py-1">No matching paired sessions found.</span>
-                ) : (
-                  filteredTargetCandidates.map((n) => {
-                    const isPicked = selectedTargetList.includes(n.phone);
-                    const nodeLabel = n.nodes[0] || (n.miniActive ? 'mini' : 'main');
-                    return (
-                      <button
-                        key={n.phone}
-                        type="button"
-                        onClick={() => toggleTargetNumber(n.phone)}
-                        className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
-                          isPicked
-                            ? 'bg-[#226bff] text-white border-[#226bff] shadow-xs'
-                            : 'bg-white hover:bg-slate-50 text-[#141d30] border-slate-200'
-                        }`}
-                        title={`Server(s): ${n.nodes.join(', ')}`}
-                      >
-                        <span>{n.country.flag}</span>
-                        <span>+{n.phone}</span>
-                        <span
-                          className={`text-[9px] px-1.5 py-0.5 rounded-md font-extrabold ${
-                            isPicked ? 'bg-white/20 text-white' : 'bg-slate-100 text-[#5c708e]'
-                          }`}
-                        >
-                          {nodeLabel}
-                        </span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-
             <textarea
-              rows={2}
+              rows={3}
               value={toNumbers}
               onChange={(e) => setToNumbers(e.target.value)}
-              placeholder="Selected numbers appear here automatically (or type extra numbers)..."
-              className="w-full p-3 rounded-2xl bg-white/90 border border-[#d6e4f2] text-xs font-semibold text-[#141d30] focus:outline-none focus:border-[#226bff]"
+              placeholder={'Type target number(s): e.g. 923478936242\n447700900077 (or click paired sessions below)'}
+              className="w-full p-3.5 rounded-2xl bg-white/95 border border-[#bfd4ea] text-xs font-bold text-[#141d30] focus:outline-none focus:border-[#226bff]"
             />
+            <p className="text-[11px] text-[#5c708e]">
+              Country code ke sath manual number likhein ya neeche live paired list se click karke add karein.
+            </p>
           </div>
 
           <div className="space-y-2">
@@ -515,11 +471,62 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
               value={customMessage}
               onChange={(e) => setCustomMessage(e.target.value)}
               placeholder="Write any quote, giveaway invite, or custom message to attach inside the Ping Report card..."
-              className="w-full p-3.5 rounded-2xl bg-white/90 border border-[#d6e4f2] text-xs font-semibold text-[#141d30] focus:outline-none focus:border-[#226bff]"
+              className="w-full p-3.5 rounded-2xl bg-white/95 border border-[#bfd4ea] text-xs font-semibold text-[#141d30] focus:outline-none focus:border-[#226bff]"
             />
             <p className="text-[11px] text-[#5c708e]">
               Updated worker nodes par yeh quote Ping card ke andar 💬 *MESSAGE / QUOTE* block mein show hoga.
             </p>
+          </div>
+        </div>
+
+        {/* Optional Quick Picker: Live Paired Numbers With Server Name */}
+        <div className="p-3 rounded-2xl bg-white/75 border border-[#d6e4f2] space-y-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span className="text-[11px] font-extrabold text-[#141d30]">
+              Quick Pick Target from Live Paired Numbers ({activeNumbers.length} Online)
+            </span>
+            <input
+              type="text"
+              value={targetSearch}
+              onChange={(e) => setTargetSearch(e.target.value)}
+              placeholder="Filter number, country, or server (e.g. sigmamd, s45, 923...)"
+              className="w-full sm:w-72 h-8 px-3 rounded-xl bg-white border border-slate-200 text-[11px] font-semibold text-[#141d30] focus:outline-none focus:border-[#226bff]"
+            />
+          </div>
+          <div className="max-h-28 overflow-y-auto flex flex-wrap gap-1.5 pr-1">
+            {loadingNodes && activeNumbers.length === 0 ? (
+              <span className="text-[11px] text-[#5c708e] py-1">Loading live paired numbers...</span>
+            ) : filteredTargetCandidates.length === 0 ? (
+              <span className="text-[11px] text-[#5c708e] py-1">No matching paired sessions found.</span>
+            ) : (
+              filteredTargetCandidates.map((n) => {
+                const isPicked = selectedTargetList.includes(n.phone);
+                const nodeLabel = n.nodes[0] || (n.miniActive ? 'mini' : 'main');
+                return (
+                  <button
+                    key={n.phone}
+                    type="button"
+                    onClick={() => toggleTargetNumber(n.phone)}
+                    className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                      isPicked
+                        ? 'bg-[#226bff] text-white border-[#226bff] shadow-xs'
+                        : 'bg-white hover:bg-slate-50 text-[#141d30] border-slate-200'
+                    }`}
+                    title={`Server(s): ${n.nodes.join(', ')}`}
+                  >
+                    <span>{n.country.flag}</span>
+                    <span>+{n.phone}</span>
+                    <span
+                      className={`text-[9px] px-1.5 py-0.5 rounded-md font-extrabold ${
+                        isPicked ? 'bg-white/20 text-white' : 'bg-slate-100 text-[#5c708e]'
+                      }`}
+                    >
+                      {nodeLabel}
+                    </span>
+                  </button>
+                );
+              })
+            )}
           </div>
         </div>
 
