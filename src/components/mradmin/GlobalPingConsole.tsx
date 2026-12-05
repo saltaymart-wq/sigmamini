@@ -60,6 +60,7 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
   const [mode, setMode] = useState<PingMode>('server');
   const [fromPhone, setFromPhone] = useState('');
   const [selectedNodeUrls, setSelectedNodeUrls] = useState<string[]>([]);
+  const [serverClusterFilter, setServerClusterFilter] = useState<'all' | 'mini' | 'main'>('all');
   const [serverSearch, setServerSearch] = useState('');
   const [toNumbers, setToNumbers] = useState('');
   const [customMessage, setCustomMessage] = useState('');
@@ -134,14 +135,16 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
 
   const filteredServers = useMemo(() => {
     const q = serverSearch.trim().toLowerCase();
-    if (!q) return sortedServers;
-    return sortedServers.filter(
-      (s) =>
+    return sortedServers.filter((s) => {
+      if (serverClusterFilter !== 'all' && s.cluster !== serverClusterFilter) return false;
+      if (!q) return true;
+      return (
         s.nodeId.toLowerCase().includes(q) ||
         s.cluster.toLowerCase().includes(q) ||
         s.numbers.some((n) => n.phone.includes(q))
-    );
-  }, [sortedServers, serverSearch]);
+      );
+    });
+  }, [sortedServers, serverClusterFilter, serverSearch]);
 
   const toggleSelectedServer = (baseUrl: string) => {
     setSelectedNodeUrls((prev) =>
@@ -435,9 +438,22 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
                       .map((s) => s.baseUrl);
                     setSelectedNodeUrls(allOnlineMini);
                   }}
-                  className="px-2.5 py-1 rounded-full bg-[#226bff]/10 hover:bg-[#226bff]/20 text-[#226bff] text-[10px] font-extrabold cursor-pointer"
+                  className="px-2.5 py-1 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-extrabold cursor-pointer"
                 >
                   All Active Mini
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const allOnlineMain = sortedServers
+                      .filter((s) => s.cluster === 'main' && s.online && s.liveActiveCount > 0)
+                      .slice(0, 50)
+                      .map((s) => s.baseUrl);
+                    setSelectedNodeUrls(allOnlineMain);
+                  }}
+                  className="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold cursor-pointer"
+                >
+                  All Active Main
                 </button>
                 {selectedNodeUrls.length > 0 && (
                   <button
@@ -452,13 +468,35 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
             </div>
 
             <div className="p-3 rounded-2xl bg-white/80 border border-[#d6e4f2] space-y-2">
-              <input
-                type="text"
-                value={serverSearch}
-                onChange={(e) => setServerSearch(e.target.value)}
-                placeholder="Search server (e.g. sigmamd35, mini-1, s3, or phone number)..."
-                className="w-full h-9 px-3 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-[#141d30] focus:outline-none focus:border-[#226bff]"
-              />
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="inline-flex rounded-xl bg-slate-100 p-1 shrink-0">
+                  {[
+                    { id: 'all' as const, label: `All (${serverGroups.length})` },
+                    { id: 'mini' as const, label: `Mini (${serverGroups.filter((s) => s.cluster === 'mini').length})` },
+                    { id: 'main' as const, label: `Main (${serverGroups.filter((s) => s.cluster === 'main').length})` }
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setServerClusterFilter(f.id)}
+                      className={`px-3 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer transition ${
+                        serverClusterFilter === f.id
+                          ? 'bg-white text-[#141d30] shadow-xs'
+                          : 'text-[#5c708e] hover:text-[#141d30]'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  value={serverSearch}
+                  onChange={(e) => setServerSearch(e.target.value)}
+                  placeholder="Search Mini or Main server (e.g. sigmamd35, mini-1, s3, or phone)..."
+                  className="flex-1 h-9 px-3 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-[#141d30] focus:outline-none focus:border-[#226bff]"
+                />
+              </div>
               <div className="max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pr-1">
                 {filteredServers.map((s) => {
                   const isSelected = selectedNodeUrls.includes(s.baseUrl);
