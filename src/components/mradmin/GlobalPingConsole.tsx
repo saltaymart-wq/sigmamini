@@ -87,8 +87,8 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
         setServerGroups(agg.sessions);
         setActiveNumbers(agg.numbers.filter((n) => n.status === 'connected'));
         const firstActiveMini = agg.sessions.find((s) => s.online && s.numbers.length > 0) || agg.sessions.find((s) => s.online);
-        if (firstActiveMini && !selectedNodeUrl) {
-          setSelectedNodeUrl(firstActiveMini.baseUrl);
+        if (firstActiveMini) {
+          setSelectedNodeUrl((prev) => prev || firstActiveMini.baseUrl);
         }
       }
 
@@ -107,7 +107,7 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
     } finally {
       setLoadingNodes(false);
     }
-  }, [getAuthHeaders, selectedNodeUrl]);
+  }, [getAuthHeaders]);
 
   useEffect(() => {
     loadServersAndSessions();
