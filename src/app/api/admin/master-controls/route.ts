@@ -281,12 +281,14 @@ export async function POST(req: NextRequest) {
         (node) => {
           if (node.cluster === 'mini') {
             return {
+              skipPushBack: true,
               forceSync: action === 'afc_sync_all' || Boolean(addedChannel),
               data: { channels: activeChannelsMap }
             };
           }
           if (action === 'afc_add' || (action === 'afc_toggle' && addedChannel)) {
             return {
+              skipPushBack: true,
               action: 'add',
               forceSync: true,
               channel: addedChannel
@@ -294,11 +296,13 @@ export async function POST(req: NextRequest) {
           }
           if ((action === 'afc_del' || action === 'afc_toggle') && removedJid) {
             return {
+              skipPushBack: true,
               action: 'del',
               jid: removedJid
             };
           }
           return {
+            skipPushBack: true,
             forceSync: true,
             data: { channels: activeChannelsMap, updatedAt: Date.now() }
           };

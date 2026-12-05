@@ -91,6 +91,32 @@ export async function POST(req: NextRequest) {
     }
 
     const admin = getSupabaseAdmin();
+
+    // Prevent echo-back overwrites from worker nodes right after Master Portal updates platform_controls
+    const { data: existingRow } = await admin
+      .from('platform_controls')
+      .select('updated_at, mandatory_afc_channels')
+      .eq('id', 'global')
+      .maybeSingle();
+
+    const updatedAgeMs = existingRow?.updated_at
+      ? Date.now() - new Date(existingRow.updated_at).getTime()
+      : Infinity;
+    if (Number.isFinite(updatedAgeMs) && updatedAgeMs < 60_000) {
+      return NextResponse.json({ success: true, ignoredDuringMasterCooldown: true });
+    }
+
+    // Preserve paused (`enabled: false`) AFC channels so worker active-only syncs never delete them
+    if (Array.isArray(patch.mandatory_afc_channels) && Array.isArray(existingRow?.mandatory_afc_channels)) {
+      const incoming = patch.mandatory_afc_channels as Array<{ jid: string }>;
+      const pausedExisting = (existingRow.mandatory_afc_channels as Array<{ jid?: string; enabled?: boolean }>).filter(
+        (c) => c && c.jid && c.enabled === false && !incoming.some((n) => n.jid === c.jid)
+      );
+      if (pausedExisting.length > 0) {
+        patch.mandatory_afc_channels = [...incoming, ...pausedExisting];
+      }
+    }
+
     const { error } = await admin.from('platform_controls').update(patch).eq('id', 'global');
     if (error) {
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
