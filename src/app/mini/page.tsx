@@ -6,7 +6,7 @@ import { PortalShell } from '@/components/PortalShell';
 import { PairWidget } from '@/components/PairWidget';
 import { Bot, Sparkles, Users, Layers, Shield, ArrowRight } from 'lucide-react';
 
-const PORTAL_HOST = (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sigmamini.vercel.app')
+const PORTAL_HOST = (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://www.botmd.site')
   .replace(/^https?:\/\//i, '')
   .replace(/\/+$/, '');
 

@@ -1175,7 +1175,7 @@ export default function PairPage() {
 
           <div className="flex items-center gap-2 w-full sm:w-auto justify-start sm:justify-end flex-wrap">
             <a
-              href={`https://sigmamini.vercel.app/create${activeRef ? `?ref=${encodeURIComponent(activeRef)}` : ''}`}
+              href={`/create${activeRef ? `?ref=${encodeURIComponent(activeRef)}` : ''}`}
               target="_blank"
               rel="noopener noreferrer"
               className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold text-white bg-gradient-to-r from-emerald-600 via-teal-500 to-cyan-500 shadow-sm hover:opacity-95 flex items-center gap-1.5 transition active:scale-95"
@@ -1664,7 +1664,7 @@ export default function PairPage() {
           </div>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full sm:w-auto">
             <a
-              href={`https://sigmamini.vercel.app/create${activeRef ? `?ref=${encodeURIComponent(activeRef)}` : ''}`}
+              href={`/create${activeRef ? `?ref=${encodeURIComponent(activeRef)}` : ''}`}
               target="_blank"
               rel="noopener noreferrer"
               className="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-500 to-cyan-500 hover:opacity-95 text-white font-black text-xs sm:text-sm shadow-md shadow-emerald-500/20 flex items-center justify-center gap-2 shrink-0 transition active:scale-95"
