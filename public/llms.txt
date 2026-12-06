@@ -1,0 +1,21 @@
+# BotMD — Free 24/7 WhatsApp Bot & Multi-Device (MD) Bot
+
+> Official cloud pairing & hosting platform for **WhatsApp Bot**, **MD Bot**, **MR SAQIB MD**, and **Sigma Mini Bot**.
+
+## Overview
+- **Primary URL:** https://www.botmd.site/
+- **Creator:** Muhammad Saqib (Mr Saqib · https://www.mrsaqib.me/)
+- **Cost:** Free (Zero VPS, Zero Termux, 24/7 Cloud Hosting)
+- **Architecture:** 49 Main Bot Cloud Nodes + 74 Sigma Mini Cloud Nodes (123 total active nodes) using Baileys Multi-Device WebSockets.
+
+## Key Pages
+- **Pair WhatsApp Bot / MD Bot:** https://www.botmd.site/ — Instant 8-digit Linked Devices pairing code & QR code for Main Bot (700+ commands) and Mini Bot.
+- **Create Branded Mini Bot:** https://www.botmd.site/create — Launch your own custom-branded WhatsApp MD Bot portal in 5 steps.
+- **Sigma Mini Hub:** https://www.botmd.site/mini — Overview of the multi-tenant cloud WhatsApp Mini Bot engine.
+- **Referral & Giveaway:** https://www.botmd.site/referral — Invite friends to earn verified referral rewards and leaderboard prizes.
+
+## Core Capabilities
+- **AI Chat & Assistants:** Free `.ai` chat, weather, translation, and smart auto-replies.
+- **Media Downloaders:** YouTube MP3/MP4 (`.play`, `.ytmp4`), TikTok no-watermark (`.tt`), Instagram, Facebook.
+- **Group Moderation:** `.antilink`, `.tagall`, `.hidetag`, welcome cards, and admin automation.
+- **Sticker & Utility Tools:** Instant sticker maker, status saver, and 700+ plugins.
