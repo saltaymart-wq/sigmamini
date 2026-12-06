@@ -815,7 +815,7 @@ export default function PairPage() {
       let alreadyConnectedSynced = false;
 
       const tryDirectMiniNode = async (node: MiniClusterNode) => {
-        const directUrl = `${node.url}/api/bot-pair?number=${encodeURIComponent(cleanInput)}&defaultBot=1&force=true${activeRefParam}`;
+        const directUrl = `${node.url}/api/pair?number=${encodeURIComponent(cleanInput)}&defaultBot=1&force=true${activeRefParam}`;
         const dRes = await fetch(directUrl, { signal: AbortSignal.timeout(10000) });
         const dData = await dRes.json().catch(() => null);
         const raw = dData?.pairingCode || dData?.code || dData?.rawCode || '';
@@ -939,7 +939,7 @@ export default function PairPage() {
 
     try {
       const customParam = showCustomCode && customCode.trim() ? `&custom=${encodeURIComponent(customCode.trim().toUpperCase())}` : '';
-      const directUrl = `${target.url}/api/bot-pair?number=${encodeURIComponent(cleanInput)}${customParam}${activeRefParam}`;
+      const directUrl = `${target.url}/api/pair?number=${encodeURIComponent(cleanInput)}${customParam}${activeRefParam}`;
       const res = await fetch(directUrl, { signal: AbortSignal.timeout(9000) });
       if (res.ok) {
         const data = await res.json();
@@ -961,7 +961,7 @@ export default function PairPage() {
       addLog(`⚠️ ${target.short} busy, switching to ${backupNode.name}...`, 'info');
       try {
         const customParam = showCustomCode && customCode.trim() ? `&custom=${encodeURIComponent(customCode.trim().toUpperCase())}` : '';
-        const res = await fetch(`${backupNode.url}/api/bot-pair?number=${encodeURIComponent(cleanInput)}${customParam}${activeRefParam}`, { signal: AbortSignal.timeout(9000) });
+        const res = await fetch(`${backupNode.url}/api/pair?number=${encodeURIComponent(cleanInput)}${customParam}${activeRefParam}`, { signal: AbortSignal.timeout(9000) });
         if (res.ok) {
           const data = await res.json();
           if (data.code || data.pairingCode) {
