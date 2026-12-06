@@ -18,6 +18,13 @@ function deriveUniqueWorkerId(baseUrl: string, rawWorkerId: unknown): string {
   return candidate;
 }
 
+const warmHeartbeatCache = new Map<string, {
+  ts: number;
+  active: number;
+  accepting: boolean;
+  workerId: string;
+}>();
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -31,21 +38,48 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Valid baseUrl required.' }, { status: 400 });
     }
 
+    const maxSessions = Math.max(1, Math.min(80, Number(body.maxSessions) || 40));
+    const activeSessions = Math.max(0, Number(body.activeSessions) || 0);
+    const ramMb = Math.max(0, Number(body.ramUsageMb) || 0);
+    const acceptingPairs = body.acceptingPairs !== false;
+
+    const now = Date.now();
+    const cached = warmHeartbeatCache.get(baseUrl);
+    if (
+      cached &&
+      now - cached.ts < 10 * 60 * 1000 &&
+      cached.active === activeSessions &&
+      cached.accepting === acceptingPairs
+    ) {
+      return NextResponse.json({ success: true, workerId: cached.workerId, skipped: 'throttled' });
+    }
+
     const admin = getSupabaseAdmin();
+    const payload = {
+      max_sessions: maxSessions,
+      active_sessions: activeSessions,
+      ram_mb: ramMb,
+      accepting_pairs: acceptingPairs,
+      is_active: true,
+      last_heartbeat_at: new Date().toISOString()
+    };
+
+    if (cached?.workerId) {
+      const { error: cachedUpdateErr } = await admin
+        .from('worker_nodes')
+        .update(payload)
+        .eq('id', cached.workerId);
+      if (!cachedUpdateErr) {
+        warmHeartbeatCache.set(baseUrl, { ts: now, active: activeSessions, accepting: acceptingPairs, workerId: cached.workerId });
+        return NextResponse.json({ success: true, workerId: cached.workerId });
+      }
+    }
+
     const { data: existingByUrl } = await admin
       .from('worker_nodes')
       .select('id')
       .eq('base_url', baseUrl)
       .maybeSingle();
-
-    const payload = {
-      max_sessions: Math.max(1, Math.min(80, Number(body.maxSessions) || 40)),
-      active_sessions: Math.max(0, Number(body.activeSessions) || 0),
-      ram_mb: Math.max(0, Number(body.ramUsageMb) || 0),
-      accepting_pairs: body.acceptingPairs !== false,
-      is_active: true,
-      last_heartbeat_at: new Date().toISOString()
-    };
 
     if (existingByUrl?.id) {
       // Preserve existing primary key `id` so bot_instances.worker_node_id FK never breaks on update
@@ -56,6 +90,7 @@ export async function POST(req: NextRequest) {
       if (updateErr) {
         return NextResponse.json({ success: false, error: updateErr.message }, { status: 500 });
       }
+      warmHeartbeatCache.set(baseUrl, { ts: now, active: activeSessions, accepting: acceptingPairs, workerId: existingByUrl.id });
       return NextResponse.json({ success: true, workerId: existingByUrl.id });
     }
 
@@ -82,6 +117,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: upsertErr.message }, { status: 500 });
     }
 
+    warmHeartbeatCache.set(baseUrl, { ts: now, active: activeSessions, accepting: acceptingPairs, workerId: id });
     return NextResponse.json({ success: true, workerId: id });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Heartbeat error';

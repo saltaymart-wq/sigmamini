@@ -21,8 +21,10 @@ import {
   statusPriority
 } from '@/lib/liveSessionsAggregator';
 
-export const maxDuration = 60;
+export const maxDuration = 25;
 export const dynamic = 'force-dynamic';
+
+const liveSessionsCache = new Map<string, { ts: number; payload: Record<string, unknown> }>();
 
 function canonicalWorkerUrl(rawUrl: string): string {
   let clean = String(rawUrl || '').trim().replace(/\/+$/, '');
@@ -276,10 +278,7 @@ async function probeMiniNode(
   let reportedActiveCount = 0;
   let errMsg: string | undefined;
 
-  let probe = await probeMiniNodeOnce(baseUrl, 11000);
-  if (!probe.ok && !probe.error.startsWith('HTTP 404')) {
-    probe = await probeMiniNodeOnce(baseUrl, 12000);
-  }
+  let probe = await probeMiniNodeOnce(baseUrl, 4500);
 
   if (probe.ok && probe.kind === 'sessions') {
     const json = probe.json;
@@ -440,6 +439,14 @@ export async function GET(req: NextRequest) {
     }
 
     const clusterParam = (req.nextUrl.searchParams.get('cluster') || 'all').toLowerCase().trim();
+    const forceFresh = req.nextUrl.searchParams.get('fresh') === '1';
+    const cached = !forceFresh ? liveSessionsCache.get(clusterParam) : null;
+    if (cached && Date.now() - cached.ts < 20_000) {
+      return NextResponse.json(cached.payload, {
+        headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' }
+      });
+    }
+
     const includeMain = clusterParam === 'all' || clusterParam === 'main';
     const includeMini = clusterParam === 'all' || clusterParam === 'mini';
 
@@ -592,7 +599,7 @@ export async function GET(req: NextRequest) {
 
       const probedMini = await runInBatches(
         Array.from(miniByHost.entries()),
-        15,
+        25,
         ([host, w]) => probeMiniNode(w, Array.from(dbBotsByHost.get(host)?.values() || []), creatorByPhone)
       );
       miniGroups.push(...probedMini);
@@ -630,21 +637,23 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Run Main in clean batches of 12 AFTER Mini (zero socket pool saturation!)
+    // Run Main in clean batches of 20 AFTER Mini (zero socket pool saturation!)
     if (includeMain) {
       const mainUrls = getConfiguredMainNodes();
-      const probedMain = await runInBatches(mainUrls, 12, probeMainNode);
+      const probedMain = await runInBatches(mainUrls, 20, probeMainNode);
       mainGroups.push(...probedMain);
     }
 
     const aggregated = aggregateClusterTelemetry([...miniGroups, ...mainGroups]);
+    const responsePayload = {
+      success: true,
+      fetchedAt: new Date().toISOString(),
+      ...aggregated
+    };
+    liveSessionsCache.set(clusterParam, { ts: Date.now(), payload: responsePayload });
 
     return NextResponse.json(
-      {
-        success: true,
-        fetchedAt: new Date().toISOString(),
-        ...aggregated
-      },
+      responsePayload,
       {
         headers: {
           'Cache-Control': 'no-store, no-cache, must-revalidate'

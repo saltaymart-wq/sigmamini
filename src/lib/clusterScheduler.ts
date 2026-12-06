@@ -368,24 +368,24 @@ export async function selectBestWorkerNode(): Promise<WorkerNodeRecord | null> {
     return (a.active_sessions - b.active_sessions) || (a.ram_mb - b.ram_mb);
   });
 
-  // Live probe only top 3 fresh candidates (+ up to 2 unseeded env nodes if < 3 fresh) to minimize Vercel Fluid CPU
+  // Live probe only top 2 candidates with short 1.6s timeout to keep Vercel Fluid Active CPU near zero
   const freshReady = sorted.filter((n) => {
     const hb = n.last_heartbeat_at ? new Date(n.last_heartbeat_at).getTime() : 0;
     return hb > 0 && nowMs - hb <= FRESH_MS && n.accepting_pairs !== false;
   });
-  const unseededEnv = freshReady.length < 3
-    ? sorted.filter((n) => n.id.startsWith('env-') && !n.last_heartbeat_at).slice(0, 2)
+  const unseededEnv = freshReady.length < 2
+    ? sorted.filter((n) => n.id.startsWith('env-') && !n.last_heartbeat_at).slice(0, 1)
     : [];
   const probeSet = new Map<string, WorkerNodeRecord>();
-  for (const n of [...sorted.slice(0, 3), ...unseededEnv]) {
+  for (const n of [...sorted.slice(0, 2), ...unseededEnv]) {
     probeSet.set(n.base_url, n);
   }
-  const probeTargets = Array.from(probeSet.values());
+  const probeTargets = Array.from(probeSet.values()).slice(0, 2);
   const probed = await Promise.all(
     probeTargets.map(async (node) => {
       try {
         const res = await fetch(`${node.base_url.replace(/\/+$/, '')}/health`, {
-          signal: AbortSignal.timeout(2500),
+          signal: AbortSignal.timeout(1600),
           cache: 'no-store'
         });
         if (!res.ok) return null;

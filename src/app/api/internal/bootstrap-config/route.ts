@@ -10,11 +10,22 @@ export const dynamic = 'force-dynamic';
  * Allows dynos deployed with 0 manual Config Vars to sync global platform_controls
  * and creator branding safely without storing Supabase service keys on every dyno.
  */
+let cachedBootstrapControls: { ts: number; data: Record<string, unknown> | null } | null = null;
+
 export async function GET(req: NextRequest) {
   try {
     const secret = req.headers.get('x-cluster-secret');
     if (!verifyClusterSecret(secret)) {
       return NextResponse.json({ success: false, error: 'Unauthorized cluster secret' }, { status: 401 });
+    }
+
+    const creatorId = req.nextUrl.searchParams.get('creatorId')?.trim() || '';
+    const now = Date.now();
+    if (!creatorId && cachedBootstrapControls && now - cachedBootstrapControls.ts < 60_000) {
+      return NextResponse.json(
+        { success: true, platformControls: cachedBootstrapControls.data, cached: true },
+        { headers: { 'Cache-Control': 'no-store' } }
+      );
     }
 
     const admin = getSupabaseAdmin();
@@ -24,7 +35,6 @@ export async function GET(req: NextRequest) {
       .eq('id', 'global')
       .maybeSingle();
 
-    const creatorId = req.nextUrl.searchParams.get('creatorId')?.trim() || '';
     let creatorPayload: Record<string, unknown> | null = null;
 
     if (creatorId) {
@@ -52,6 +62,10 @@ export async function GET(req: NextRequest) {
             : []
         }
       : null;
+
+    if (!creatorId) {
+      cachedBootstrapControls = { ts: now, data: filteredControls };
+    }
 
     return NextResponse.json(
       {
