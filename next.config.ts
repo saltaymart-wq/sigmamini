@@ -12,6 +12,19 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
+        // Proxy Main Bot & Referral APIs to mrsaqib.me backend seamlessly
+        {
+          source: '/api/bot-pair',
+          destination: 'https://www.mrsaqib.me/api/pair'
+        },
+        {
+          source: '/api/mini-pair',
+          destination: 'https://www.mrsaqib.me/api/mini-pair'
+        },
+        {
+          source: '/api/referral/:path*',
+          destination: 'https://www.mrsaqib.me/api/referral/:path*'
+        },
         // Support both sigmamini.vercel.app/adminmrsaqib AND sigmamini.vercel.app/admin/mrsaqib via static CSR shell
         {
           source: '/admin:username([a-zA-Z0-9_-]{3,24})',

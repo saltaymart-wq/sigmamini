@@ -687,3 +687,21 @@ input {
 
 
 
+
+
+/* Glass utility classes for Saqib MD PairPage */
+.glass-slab {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 1.25rem;
+  box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.1);
+}
+
+.glass-pill {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+}
