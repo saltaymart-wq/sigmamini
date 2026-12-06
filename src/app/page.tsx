@@ -1113,7 +1113,7 @@ export default function PairPage() {
   const filteredCommands = commandFilter === 'all' ? COMMAND_LIST : COMMAND_LIST.filter((c) => c.cat === commandFilter || c.cat === 'all');
 
   return (
-    <div className="min-h-screen bg-[#ecfdf5] text-slate-800 font-sans selection:bg-emerald-200 selection:text-emerald-900 relative overflow-x-hidden antialiased py-3 sm:py-6 px-3 sm:px-6">
+    <div className="min-h-screen bg-[#ecfdf5] text-slate-800 font-sans selection:bg-emerald-200 selection:text-emerald-900 relative overflow-x-hidden antialiased py-2 sm:py-6 px-2.5 sm:px-6">
 
       {/* Ambient Radial Glow Blobs */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden -z-10">
@@ -1131,14 +1131,14 @@ export default function PairPage() {
         />
       </div>
 
-      <main className="max-w-4xl mx-auto space-y-3 sm:space-y-4">
+      <main className="max-w-4xl mx-auto space-y-2 sm:space-y-4">
         {/* =================================================================== */}
-        {/* 1. TOP CREATOR & OWNER HEADER (Exact Match With Screenshot)         */}
+        {/* 1. TOP CREATOR & OWNER HEADER (Compact Mobile Above-The-Fold)       */}
         {/* =================================================================== */}
-        <header className="glass-slab p-3 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg border border-white/60">
-          <div className="flex items-center gap-3 w-full sm:w-auto">
+        <header className="glass-slab p-2.5 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3 shadow-lg border border-white/60">
+          <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
             <div className="relative flex-shrink-0">
-              <div className="w-12 h-12 rounded-full p-[2px] bg-gradient-to-tr from-emerald-400 via-teal-500 to-sky-500 shadow-md">
+              <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-full p-[2px] bg-gradient-to-tr from-emerald-400 via-teal-500 to-sky-500 shadow-md">
                 <img
                   src={AVATAR_IMAGE}
                   onError={(e) => { (e.currentTarget as HTMLImageElement).src = AVATAR_FALLBACK; }}
@@ -1146,20 +1146,20 @@ export default function PairPage() {
                   className="w-full h-full object-cover rounded-full border border-white"
                 />
               </div>
-              <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white"></span>
+              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-emerald-500 border-2 border-white"></span>
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
-                  WhatsApp MD Bot · Free 24/7 Cloud Pairing (Saqib MD)
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <h1 className="text-[13px] sm:text-base font-extrabold text-slate-900 tracking-tight leading-tight">
+                  WhatsApp MD Bot · Saqib MD
                 </h1>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1 shadow-2xs">
-                  <i className="fa-solid fa-circle-check text-[9px] text-emerald-600"></i>
-                  Verified ID
+                <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1 shadow-2xs">
+                  <i className="fa-solid fa-circle-check text-[8px] sm:text-[9px] text-emerald-600"></i>
+                  Verified
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 font-medium truncate">
-                Created by{' '}
+              <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium truncate">
+                By{' '}
                 <a
                   href="https://www.mrsaqib.me"
                   target="_blank"
@@ -1168,40 +1168,41 @@ export default function PairPage() {
                 >
                   Muhammad Saqib
                 </a>{' '}
-                · Full-Stack Engineer &amp; Cyber Security Specialist
+                <span className="hidden sm:inline">· Full-Stack Engineer &amp; Cyber Security Specialist</span>
+                <span className="sm:hidden">· 24/7 Cloud Bot</span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-start sm:justify-end flex-wrap">
+          <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto justify-start sm:justify-end flex-wrap">
             <a
               href={`/create${activeRef ? `?ref=${encodeURIComponent(activeRef)}` : ''}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold text-white bg-gradient-to-r from-emerald-600 via-teal-500 to-cyan-500 shadow-sm hover:opacity-95 flex items-center gap-1.5 transition active:scale-95"
+              className="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold text-white bg-gradient-to-r from-emerald-600 via-teal-500 to-cyan-500 shadow-sm hover:opacity-95 flex items-center gap-1 sm:gap-1.5 transition active:scale-95"
             >
-              <i className="fa-solid fa-robot text-[11px]"></i>
-              <span>Create Your Own Bot</span>
+              <i className="fa-solid fa-robot text-[10px] sm:text-[11px]"></i>
+              <span>Create Bot</span>
             </a>
             <a
               href="/referral"
-              className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 shadow-xs flex items-center gap-1.5 transition active:scale-95"
+              className="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 shadow-xs flex items-center gap-1 sm:gap-1.5 transition active:scale-95"
             >
-              <i className="fa-solid fa-gift text-[11px] text-amber-700"></i>
-              <span>Referral Giveaway</span>
+              <i className="fa-solid fa-gift text-[10px] sm:text-[11px] text-amber-700"></i>
+              <span>Referral</span>
             </a>
             <a
               href="/referral#leaderboard"
-              className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold text-white bg-gradient-to-r from-blue-600 via-sky-500 to-teal-500 shadow-sm hover:opacity-95 flex items-center gap-1.5 transition active:scale-95"
+              className="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold text-white bg-gradient-to-r from-blue-600 via-sky-500 to-teal-500 shadow-sm hover:opacity-95 flex items-center gap-1 sm:gap-1.5 transition active:scale-95"
             >
-              <i className="fa-solid fa-trophy text-[11px]"></i>
-              <span>Live Leaderboard</span>
+              <i className="fa-solid fa-trophy text-[10px] sm:text-[11px]"></i>
+              <span>Leaderboard</span>
             </a>
             <a
               href="https://www.mrsaqib.me"
               target="_blank"
               rel="noopener noreferrer"
-              className="glass-pill px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:text-slate-900 flex items-center gap-1.5 transition active:scale-95 shadow-sm"
+              className="hidden sm:flex glass-pill px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:text-slate-900 items-center gap-1.5 transition active:scale-95 shadow-sm"
             >
               <i className="fa-solid fa-globe text-sky-600"></i>
               <span>mrsaqib.me</span>
@@ -1210,51 +1211,52 @@ export default function PairPage() {
               href="https://wa.me/923464616487"
               target="_blank"
               rel="noopener noreferrer"
-              className="glass-pill px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-800 hover:text-emerald-950 flex items-center gap-1.5 transition active:scale-95 shadow-sm"
+              className="glass-pill px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-emerald-800 hover:text-emerald-950 flex items-center gap-1 sm:gap-1.5 transition active:scale-95 shadow-sm"
             >
-              <i className="fa-brands fa-whatsapp text-emerald-600 text-sm"></i>
+              <i className="fa-brands fa-whatsapp text-emerald-600 text-xs sm:text-sm"></i>
               <span>Chat</span>
             </a>
           </div>
         </header>
 
         {/* =================================================================== */}
-        {/* 2. HERO SECTION & WHATSAPP PAIRING CARD (Exact User Screenshot)     */}
+        {/* 2. HERO SECTION & WHATSAPP PAIRING CARD (Zero-Scroll Mobile View)   */}
         {/* =================================================================== */}
-        <section className="glass-slab p-4 sm:p-6 text-center shadow-xl border border-white/70 relative">
-          <div className="flex flex-wrap items-center justify-center gap-2 mb-3">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80 shadow-2xs">
+        <section className="glass-slab p-3 sm:p-6 text-center shadow-xl border border-white/70 relative">
+          <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-1.5 sm:mb-3">
+            <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80 shadow-2xs">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               <span>Instant Bot Linker · 24/7 Active</span>
             </div>
             {activeRef && (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-sky-50 text-sky-800 border border-sky-200/90 shadow-2xs">
-                <i className="fa-solid fa-gift text-sky-600 text-[11px]"></i>
+              <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold bg-sky-50 text-sky-800 border border-sky-200/90 shadow-2xs">
+                <i className="fa-solid fa-gift text-sky-600 text-[10px] sm:text-[11px]"></i>
                 <span>Referred by @{activeRef} · Connect par +1 Ref count</span>
               </div>
             )}
           </div>
 
-          <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mb-1">
+          <h2 className="text-lg sm:text-3xl font-black text-slate-900 tracking-tight mb-0.5 sm:mb-1">
             Connect Your Free WhatsApp Bot
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto mb-4">
-            24/7 free multi-device WhatsApp Bot online — Main (49 Nodes) ya Mini Bot (74 Nodes) select karein aur 8-digit pairing code se instant connect karein.
+          <p className="text-[11px] sm:text-sm text-slate-600 max-w-lg mx-auto mb-2.5 sm:mb-4 leading-snug">
+            <span className="hidden sm:inline">24/7 free multi-device WhatsApp Bot online — Main (49 Nodes) ya Mini Bot (74 Nodes) select karein aur 8-digit pairing code se instant connect karein.</span>
+            <span className="sm:hidden">Free 24/7 Bot — Mode choose karein aur number daal kar code lein.</span>
           </p>
 
           {/* Bot Engine Selector: Clear 2-Card Side-by-Side Switcher */}
-          <div className="max-w-xl mx-auto mb-4">
-            <div className="flex items-center justify-between px-1 mb-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+          <div className="max-w-xl mx-auto mb-2.5 sm:mb-4">
+            <div className="flex items-center justify-between px-1 mb-1">
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1">
                 <i className="fa-solid fa-sliders text-emerald-600"></i>
-                <span>Step 1 · Select Bot Mode (Tap to Switch)</span>
+                <span>Step 1 · Select Bot Mode</span>
               </span>
               <span className="text-[10px] font-bold text-slate-500">
                 {botEngine === 'main' ? 'Main Active' : 'Mini Active'}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3">
               {/* MAIN BOT CARD */}
               <button
                 type="button"
@@ -1264,15 +1266,15 @@ export default function PairPage() {
                   setErrorText(null);
                 }}
                 aria-pressed={botEngine === 'main'}
-                className={`relative p-3 sm:p-3.5 rounded-2xl text-left transition-all cursor-pointer border-2 flex flex-col justify-between gap-1.5 ${
+                className={`relative p-2 sm:p-3.5 rounded-xl sm:rounded-2xl text-left transition-all cursor-pointer border-2 flex flex-col justify-between gap-1 sm:gap-1.5 ${
                   botEngine === 'main'
-                    ? 'bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white border-emerald-400 shadow-lg shadow-slate-900/20 ring-2 ring-emerald-400/25 scale-[1.01]'
+                    ? 'bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white border-emerald-400 shadow-lg shadow-slate-900/20 ring-2 ring-emerald-400/25 sm:scale-[1.01]'
                     : 'bg-white/85 text-slate-700 border-slate-200/90 hover:bg-white hover:border-slate-300 shadow-2xs'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span
-                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center text-xs sm:text-sm ${
+                    className={`w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl flex items-center justify-center text-[11px] sm:text-sm ${
                       botEngine === 'main'
                         ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30'
                         : 'bg-amber-50 text-amber-600 border border-amber-200/80'
@@ -1281,7 +1283,7 @@ export default function PairPage() {
                     <i className="fa-solid fa-crown"></i>
                   </span>
                   <span
-                    className={`text-[9px] sm:text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full flex items-center gap-1 ${
+                    className={`text-[9px] sm:text-[10px] font-black uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full flex items-center gap-1 ${
                       botEngine === 'main'
                         ? 'bg-emerald-500 text-slate-950'
                         : 'bg-slate-100 text-slate-500'
@@ -1302,7 +1304,7 @@ export default function PairPage() {
                     Main Bot
                   </div>
                   <div
-                    className={`text-[10px] sm:text-[11px] font-semibold mt-0.5 leading-snug ${
+                    className={`text-[10px] sm:text-[11px] font-semibold leading-tight truncate ${
                       botEngine === 'main' ? 'text-slate-300' : 'text-slate-500'
                     }`}
                   >
@@ -1322,15 +1324,15 @@ export default function PairPage() {
                   setErrorText(null);
                 }}
                 aria-pressed={botEngine === 'mini'}
-                className={`relative p-3 sm:p-3.5 rounded-2xl text-left transition-all cursor-pointer border-2 flex flex-col justify-between gap-1.5 ${
+                className={`relative p-2 sm:p-3.5 rounded-xl sm:rounded-2xl text-left transition-all cursor-pointer border-2 flex flex-col justify-between gap-1 sm:gap-1.5 ${
                   botEngine === 'mini'
-                    ? 'bg-gradient-to-br from-blue-600 via-cyan-600 to-teal-500 text-white border-cyan-300 shadow-lg shadow-cyan-600/25 ring-2 ring-cyan-400/30 scale-[1.01]'
+                    ? 'bg-gradient-to-br from-blue-600 via-cyan-600 to-teal-500 text-white border-cyan-300 shadow-lg shadow-cyan-600/25 ring-2 ring-cyan-400/30 sm:scale-[1.01]'
                     : 'bg-white/85 text-slate-700 border-slate-200/90 hover:bg-white hover:border-blue-300 shadow-2xs'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span
-                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center text-xs sm:text-sm ${
+                    className={`w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl flex items-center justify-center text-[11px] sm:text-sm ${
                       botEngine === 'mini'
                         ? 'bg-white/20 text-white border border-white/30'
                         : 'bg-sky-50 text-sky-600 border border-sky-200/80'
@@ -1339,7 +1341,7 @@ export default function PairPage() {
                     <i className="fa-solid fa-robot"></i>
                   </span>
                   <span
-                    className={`text-[9px] sm:text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full flex items-center gap-1 ${
+                    className={`text-[9px] sm:text-[10px] font-black uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full flex items-center gap-1 ${
                       botEngine === 'mini'
                         ? 'bg-white text-blue-700'
                         : 'bg-slate-100 text-slate-500'
@@ -1360,19 +1362,19 @@ export default function PairPage() {
                     Mini Bot
                   </div>
                   <div
-                    className={`text-[10px] sm:text-[11px] font-semibold mt-0.5 leading-snug ${
+                    className={`text-[10px] sm:text-[11px] font-semibold leading-tight truncate ${
                       botEngine === 'mini' ? 'text-cyan-50' : 'text-slate-500'
                     }`}
                   >
-                    SIGMA MD · Fast 8-Digit Code
+                    SIGMA MD · 8-Digit Code
                   </div>
                 </div>
               </button>
             </div>
 
-            {/* Clear Active Mode Helper Bar */}
+            {/* Clear Active Mode Helper Bar (Desktop only so mobile keeps input above fold) */}
             <div
-              className={`mt-2.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1.5 border ${
+              className={`hidden sm:flex mt-2.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold items-center justify-center gap-1.5 border ${
                 botEngine === 'main'
                   ? 'bg-slate-900/5 border-slate-200 text-slate-700'
                   : 'bg-sky-50/90 border-sky-200 text-sky-800'
@@ -1395,29 +1397,29 @@ export default function PairPage() {
 
           {/* Tab Switcher */}
           {botEngine === 'main' && (
-          <div className="inline-flex p-1 rounded-2xl bg-slate-100/90 border border-slate-200/80 mb-5 shadow-inner">
+          <div className="inline-flex p-1 rounded-xl sm:rounded-2xl bg-slate-100/90 border border-slate-200/80 mb-2.5 sm:mb-5 shadow-inner">
             <button
               type="button"
               onClick={() => setActiveTab('code')}
-              className={`px-4 sm:px-6 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
+              className={`px-3.5 sm:px-6 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-1.5 sm:gap-2 cursor-pointer ${
                 activeTab === 'code'
                   ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 text-white shadow-md shadow-emerald-500/25'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <i className="fa-solid fa-key text-xs"></i>
+              <i className="fa-solid fa-key text-[11px] sm:text-xs"></i>
               <span>8-Digit Pair Code</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('qr')}
-              className={`px-4 sm:px-6 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
+              className={`px-3.5 sm:px-6 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-1.5 sm:gap-2 cursor-pointer ${
                 activeTab === 'qr'
                   ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 text-white shadow-md shadow-emerald-500/25'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <i className="fa-solid fa-qrcode text-xs"></i>
+              <i className="fa-solid fa-qrcode text-[11px] sm:text-xs"></i>
               <span>QR Code Scan</span>
             </button>
           </div>
@@ -1425,9 +1427,9 @@ export default function PairPage() {
 
           {/* TAB 1: 8-DIGIT PAIR CODE */}
           {activeTab === 'code' && (
-            <div className="max-w-xl mx-auto space-y-3.5">
-              <form onSubmit={handleGenerateCode} className="space-y-3">
-                <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="max-w-xl mx-auto space-y-2.5 sm:space-y-3.5">
+              <form onSubmit={handleGenerateCode} className="space-y-2 sm:space-y-3">
+                <div className="flex flex-col sm:flex-row gap-2 sm:gap-2.5">
                   <div className="relative flex-1">
                     <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-600 text-sm">
                       <i className="fa-solid fa-phone"></i>
@@ -1437,13 +1439,13 @@ export default function PairPage() {
                       value={phoneNumber}
                       onChange={(e) => setPhoneNumber(e.target.value)}
                       placeholder="Enter WhatsApp number (e.g. 923001234567)"
-                      className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white/90 border border-slate-200/90 text-slate-800 placeholder-slate-400 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent shadow-xs transition"
+                      className="w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl bg-white/90 border border-slate-200/90 text-slate-800 placeholder-slate-400 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent shadow-xs transition"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 hover:from-emerald-600 hover:to-sky-600 text-white font-black text-xs sm:text-sm shadow-md shadow-emerald-500/25 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                    className="px-6 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 hover:from-emerald-600 hover:to-sky-600 text-white font-black text-xs sm:text-sm shadow-md shadow-emerald-500/25 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap disabled:opacity-60"
                   >
                     {loading ? (
                       <>
