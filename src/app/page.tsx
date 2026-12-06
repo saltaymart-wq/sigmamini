@@ -101,7 +101,7 @@ const COMMAND_LIST: CommandItem[] = [
 export default function PairPage() {
   const pathname = usePathname();
   const isAliasBotRoute = pathname !== '/' && pathname !== '/bot';
-  const [botEngine, setBotEngine] = useState<'main' | 'mini'>('mini');
+  const [botEngine, setBotEngine] = useState<'main' | 'mini'>('main');
   const [activeRef, setActiveRef] = useState<string>('');
   const [activeTab, setActiveTab] = useState<'code' | 'qr'>('code');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -112,7 +112,7 @@ export default function PairPage() {
   const [pairingCode, setPairingCode] = useState<string | null>(null);
   const [rawCode, setRawCode] = useState<string | null>(null);
   const [pairedNumber, setPairedNumber] = useState<string | null>(null);
-  const [pairedEngine, setPairedEngine] = useState<'main' | 'mini'>('mini');
+  const [pairedEngine, setPairedEngine] = useState<'main' | 'mini'>('main');
   const [errorText, setErrorText] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -136,7 +136,7 @@ export default function PairPage() {
   const [miniCluster, setMiniCluster] = useState<Record<string, MiniClusterNode>>(MINI_CLUSTER_CONFIG);
   const [selectedMiniServerMode, setSelectedMiniServerMode] = useState<string>('auto');
   const [showMiniServersGrid, setShowMiniServersGrid] = useState<boolean>(false);
-  const [activeClusterView, setActiveClusterView] = useState<'main' | 'mini'>('mini');
+  const [activeClusterView, setActiveClusterView] = useState<'main' | 'mini'>('main');
   const autoCounterRef = useRef<number>(0);
 
   // Telemetry & Device State
