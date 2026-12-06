@@ -11,8 +11,9 @@ const PORTAL_HOST = (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sigmamini.ve
   .replace(/\/+$/, '');
 
 export default function HomePage() {
-  const [nodesCount, setNodesCount] = useState(28);
-  const [totalCap, setTotalCap] = useState(1120);
+  const [portalHost, setPortalHost] = useState(PORTAL_HOST);
+  const [nodesCount, setNodesCount] = useState(81);
+  const [totalCap, setTotalCap] = useState(3240);
   const [quotaSettings, setQuotaSettings] = useState({
     freeMaxBots: 1,
     proMaxBots: 8,
@@ -21,6 +22,9 @@ export default function HomePage() {
   const [poolWorkers, setPoolWorkers] = useState<string[]>([]);
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.host) {
+      setPortalHost(window.location.host);
+    }
     let active = true;
     fetch('/api/workers/stats')
       .then((r) => (r.ok ? r.json() : null))
@@ -53,26 +57,36 @@ export default function HomePage() {
 
   return (
     <PortalShell>
-      <section className="text-center max-w-3xl mx-auto mb-12">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sky-500/10 border border-sky-500/25 text-xs font-bold text-sky-300 mb-5">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>40-Server Multi-Tenant Engine • {nodesCount} Active Node(s) • {totalCap} Bot Capacity</span>
+      <section className="text-center max-w-3xl mx-auto mb-10 sm:mb-12">
+        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-sky-200/90 text-xs font-extrabold text-[#0b63d6] shadow-xs mb-5">
+          <Sparkles className="w-3.5 h-3.5 text-sky-600" />
+          <span>Multi-Tenant Cloud Engine · {nodesCount} Active Node(s) · {totalCap} Bot Capacity</span>
         </div>
 
-        <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight mb-4">
-          Apna Khud Ka Branded <span className="text-sky-400">WhatsApp Mini Bot</span> Banayein in 5 Steps
+        <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-[#0f172a] leading-tight mb-4">
+          Apna Khud Ka Branded{' '}
+          <span className="bg-gradient-to-r from-[#226bff] via-[#0ea5e9] to-[#0ec89c] bg-clip-text text-transparent">
+            WhatsApp Mini Bot
+          </span>{' '}
+          Banayein in 5 Steps
         </h1>
 
-        <p className="text-slate-300 text-sm sm:text-base leading-relaxed mb-7">
+        <p className="text-[#334155] font-medium text-sm sm:text-base leading-relaxed mb-7">
           Apna Bot Name, Owner Number, ImageKit Menu Picture, aur Channel Link set karein — turant apni hosted pairing site (
-          <code className="text-sky-300 font-mono">{PORTAL_HOST}/username</code>) aur admin panel (
-          <code className="text-sky-300 font-mono">{PORTAL_HOST}/adminusername</code>) paayein!
+          <code className="px-1.5 py-0.5 rounded-md bg-white/85 border border-slate-200 text-[#0b63d6] font-mono font-bold text-[12px] sm:text-[13px]">
+            {portalHost}/username
+          </code>
+          ) aur admin panel (
+          <code className="px-1.5 py-0.5 rounded-md bg-white/85 border border-slate-200 text-[#0b63d6] font-mono font-bold text-[12px] sm:text-[13px]">
+            {portalHost}/adminusername
+          </code>
+          ) paayein!
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Link
             href="/create"
-            className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-sm text-white bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 shadow-xl shadow-sky-500/25 transition"
+            className="cta-liquid-btn inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-sm text-white shadow-lg shadow-sky-500/25 transition"
           >
             <Bot className="w-4 h-4" />
             <span>Create Your Own Bot (Free Setup)</span>
@@ -80,7 +94,7 @@ export default function HomePage() {
           </Link>
           <Link
             href="/login"
-            className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-sm text-slate-200 bg-slate-900/80 border border-slate-700 hover:border-sky-500/40 transition"
+            className="frosted-ios-card inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-sm text-[#141d30] hover:border-sky-400/60 transition"
           >
             <span>Creator Admin Dashboard</span>
           </Link>
@@ -95,35 +109,45 @@ export default function HomePage() {
         />
 
         <div className="grid sm:grid-cols-2 gap-4">
-          <article className="rounded-2xl border border-slate-800 bg-slate-900/65 p-5">
-            <Layers className="w-6 h-6 text-sky-400 mb-3" />
-            <h3 className="font-bold text-white text-base mb-1">5-Step Instant Hosting</h3>
-            <p className="text-xs text-slate-400 leading-relaxed">
+          <article className="frosted-ios-card rounded-[24px] p-5">
+            <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center mb-3">
+              <Layers className="w-5 h-5" />
+            </div>
+            <h3 className="font-extrabold text-[#141d30] text-base mb-1">5-Step Instant Hosting</h3>
+            <p className="text-xs text-[#475569] leading-relaxed">
               Signup, Bot Name, Owner Number, ImageKit Menu Pic, aur Channel Link — publish karte hi custom URL live ho jata hai.
             </p>
           </article>
 
-          <article className="rounded-2xl border border-slate-800 bg-slate-900/65 p-5">
-            <Users className="w-6 h-6 text-emerald-400 mb-3" />
-            <h3 className="font-bold text-white text-base mb-1">{quotaSettings.freeMaxBots} Free -&gt; {quotaSettings.proMaxBots} PRO Bots</h3>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Free accounts par {quotaSettings.freeMaxBots} bot slots milte hain. Apne <code className="text-emerald-300">?refq=username</code> se {quotaSettings.proReferralsRequired} verified connected referrals par <strong>{quotaSettings.proMaxBots} PRO Bots</strong> unlock honge.
+          <article className="frosted-ios-card rounded-[24px] p-5">
+            <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3">
+              <Users className="w-5 h-5" />
+            </div>
+            <h3 className="font-extrabold text-[#141d30] text-base mb-1">{quotaSettings.freeMaxBots} Free -&gt; {quotaSettings.proMaxBots} PRO Bots</h3>
+            <p className="text-xs text-[#475569] leading-relaxed">
+              Free accounts par {quotaSettings.freeMaxBots} bot slots milte hain. Apne{' '}
+              <code className="px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">?refq=username</code>{' '}
+              se {quotaSettings.proReferralsRequired} verified connected referrals par <strong>{quotaSettings.proMaxBots} PRO Bots</strong> unlock honge.
             </p>
           </article>
 
-          <article className="rounded-2xl border border-slate-800 bg-slate-900/65 p-5">
-            <Shield className="w-6 h-6 text-purple-400 mb-3" />
-            <h3 className="font-bold text-white text-base mb-1">Verified Anti-Cheat Tracking</h3>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Referral sirf tab count hota hai jab naya number WhatsApp par connect (<code className="text-purple-300">open</code>) ho jaye — Main Bot aur Mini Bot dono par valid.
+          <article className="frosted-ios-card rounded-[24px] p-5">
+            <div className="w-10 h-10 rounded-xl bg-violet-100 text-violet-600 flex items-center justify-center mb-3">
+              <Shield className="w-5 h-5" />
+            </div>
+            <h3 className="font-extrabold text-[#141d30] text-base mb-1">Verified Anti-Cheat Tracking</h3>
+            <p className="text-xs text-[#475569] leading-relaxed">
+              Referral sirf tab count hota hai jab naya number WhatsApp par connect (<code className="px-1 py-0.5 rounded bg-violet-50 text-violet-700 font-semibold">open</code>) ho jaye — Main Bot aur Mini Bot dono par valid.
             </p>
           </article>
 
-          <article className="rounded-2xl border border-slate-800 bg-slate-900/65 p-5">
-            <Bot className="w-6 h-6 text-amber-400 mb-3" />
-            <h3 className="font-bold text-white text-base mb-1">40 Bots / Heroku Server</h3>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Shared pure-JS engine, bounded Signal stores, ImageKit CDN media aur smart auto-failover across 40 worker servers.
+          <article className="frosted-ios-card rounded-[24px] p-5">
+            <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center mb-3">
+              <Bot className="w-5 h-5" />
+            </div>
+            <h3 className="font-extrabold text-[#141d30] text-base mb-1">40 Bots / Heroku Server</h3>
+            <p className="text-xs text-[#475569] leading-relaxed">
+              Shared pure-JS engine, bounded Signal stores, ImageKit CDN media aur smart auto-failover across {nodesCount} worker servers.
             </p>
           </article>
         </div>

@@ -43,15 +43,36 @@ export async function GET() {
         .maybeSingle()
     ]);
 
-    const nodes = (Array.isArray(dbNodes) ? dbNodes : []).map((n) => ({
-      id: String(n.id || ''),
-      base_url: String(n.base_url || '').replace(/\/+$/, ''),
-      max_sessions: Number(n.max_sessions || 40),
-      active_sessions: Number(n.active_sessions || 0),
-      ram_mb: Number(n.ram_mb || 0),
-      accepting_pairs: n.accepting_pairs !== false
-    }));
+    const dedupMap = new Map<string, {
+      id: string;
+      base_url: string;
+      max_sessions: number;
+      active_sessions: number;
+      ram_mb: number;
+      accepting_pairs: boolean;
+    }>();
 
+    for (const n of Array.isArray(dbNodes) ? dbNodes : []) {
+      const cleanUrl = String(n.base_url || '')
+        .trim()
+        .replace(/\/+$/, '')
+        .replace(/^http:\/\/([^/]*\.herokuapp\.com)$/i, 'https://$1');
+      if (!cleanUrl) continue;
+      const existing = dedupMap.get(cleanUrl);
+      const nextActive = Number(n.active_sessions || 0);
+      if (!existing || nextActive > existing.active_sessions) {
+        dedupMap.set(cleanUrl, {
+          id: String(n.id || ''),
+          base_url: cleanUrl,
+          max_sessions: Number(n.max_sessions || 40),
+          active_sessions: nextActive,
+          ram_mb: Number(n.ram_mb || 0),
+          accepting_pairs: n.accepting_pairs !== false
+        });
+      }
+    }
+
+    const nodes = Array.from(dedupMap.values());
     const known = new Set(nodes.map((n) => n.base_url));
     for (const [idx, envUrl] of getFallbackEnvUrls().entries()) {
       if (!known.has(envUrl)) {
