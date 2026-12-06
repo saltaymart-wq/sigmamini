@@ -14,24 +14,23 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'WhatsApp Bot & MD Bot — Free 24/7 Multi-Device Pairing | BotMD',
-    template: '%s | BotMD — WhatsApp MD Bot'
+    default: 'WhatsApp MD — Free 24/7 WhatsApp MD Bot & Pairing Code | BotMD',
+    template: '%s | WhatsApp MD — BotMD'
   },
   description:
-    'Connect a free 24/7 WhatsApp Bot & MD Bot online with zero VPS or Termux. Pair Multi-Device WhatsApp AI Bot, HD media downloader & 700+ commands across 123 cloud nodes via 8-digit pairing code or QR.',
+    'WhatsApp MD (Multi-Device) Bot free 24/7 online — zero VPS or Termux. Pair your WhatsApp MD Bot across 123 cloud nodes with 700+ AI, media downloader & group commands via 8-digit pairing code or QR.',
   keywords: [
+    'whatsapp md',
+    'whatsapp md bot',
     'whatsapp bot',
     'md bot',
-    'whatsapp md bot',
-    'free whatsapp bot',
-    '24/7 whatsapp bot',
-    'whatsapp bot online',
+    'free whatsapp md bot',
+    '24/7 whatsapp md',
     'whatsapp multi-device bot',
     'whatsapp bot pairing code',
     'whatsapp ai bot',
     'create whatsapp bot',
     'saqib md',
-    'saqib bot',
     'sigma mini bot',
     'botmd'
   ],
@@ -59,10 +58,10 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_US',
     url: SITE_URL,
-    siteName: 'BotMD — Free WhatsApp Bot & MD Bot',
-    title: 'WhatsApp Bot & MD Bot — Free 24/7 Multi-Device Pairing | BotMD',
+    siteName: 'WhatsApp MD · BotMD',
+    title: 'WhatsApp MD — Free 24/7 WhatsApp MD Bot & Pairing Code | BotMD',
     description:
-      'Run a free 24/7 WhatsApp Bot & MD Bot online with 700+ AI, downloader & group moderation commands across 123 cloud nodes using an 8-digit pairing code.',
+      'Run a free 24/7 WhatsApp MD Bot online with 700+ AI, downloader & group moderation commands across 123 cloud nodes using an 8-digit pairing code.',
     images: [
       {
         url: PREVIEW_IMG,
@@ -74,7 +73,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'WhatsApp Bot & MD Bot — Free 24/7 Multi-Device Pairing | BotMD',
+    title: 'WhatsApp MD — Free 24/7 WhatsApp MD Bot & Pairing Code | BotMD',
     description:
       'Pair a free 24/7 WhatsApp MD Bot online via 8-digit pairing code or QR — 49 Main + 74 Mini Cloud Nodes, zero VPS required.',
     images: [PREVIEW_IMG]
@@ -99,6 +98,11 @@ const JSON_LD_GRAPH = {
       name: 'MR SAQIB MD / BotMD',
       url: SITE_URL,
       logo: `${SITE_URL}/avatar.png`,
+      sameAs: [
+        `${SITE_URL}/press`,
+        'https://www.mrsaqib.me/',
+        'https://www.mrsaqib.me/press'
+      ],
       founder: {
         '@type': 'Person',
         name: 'Muhammad Saqib',
@@ -108,11 +112,12 @@ const JSON_LD_GRAPH = {
     {
       '@type': 'SoftwareApplication',
       '@id': `${SITE_URL}/#software`,
-      name: 'BotMD — Free 24/7 WhatsApp Bot & MD Bot (Saqib MD)',
+      name: 'WhatsApp MD Bot — Free 24/7 Multi-Device Bot (BotMD · Saqib MD)',
       alternateName: [
+        'WhatsApp MD',
+        'WhatsApp MD Bot',
         'WhatsApp Bot',
         'MD Bot',
-        'WhatsApp MD Bot',
         'Free WhatsApp Bot',
         'Multi-Device WhatsApp Bot',
         'WhatsApp AI Bot',

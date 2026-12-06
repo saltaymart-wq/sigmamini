@@ -13,6 +13,7 @@
 - **Create Branded Mini Bot:** https://www.botmd.site/create — Launch your own custom-branded WhatsApp MD Bot portal in 5 steps.
 - **Sigma Mini Hub:** https://www.botmd.site/mini — Overview of the multi-tenant cloud WhatsApp Mini Bot engine.
 - **Referral & Giveaway:** https://www.botmd.site/referral — Invite friends to earn verified referral rewards and leaderboard prizes.
+- **Official Press Kit:** https://www.botmd.site/press — Verified brand facts, architecture specs, and editorial boilerplate for WhatsApp MD & BotMD.
 
 ## Core Capabilities
 - **AI Chat & Assistants:** Free `.ai` chat, weather, translation, and smart auto-replies.

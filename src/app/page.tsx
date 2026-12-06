@@ -1151,7 +1151,7 @@ export default function PairPage() {
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
-                  Free 24/7 WhatsApp Bot · Saqib MD
+                  WhatsApp MD Bot · Free 24/7 Cloud Pairing (Saqib MD)
                 </h1>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1 shadow-2xs">
                   <i className="fa-solid fa-circle-check text-[9px] text-emerald-600"></i>
@@ -2490,8 +2490,12 @@ export default function PairPage() {
               Free 24/7 Multi-Device WhatsApp Bot — Complete Guide &amp; FAQ
             </h2>
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
-              <a href="https://www.mrsaqib.me/saqib-bot" target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:underline">
-                Saqib Bot Specs
+              <a href="/press" className="text-emerald-700 hover:underline">
+                Press Kit &amp; Facts
+              </a>
+              <span className="text-slate-300">|</span>
+              <a href="/mini" className="text-teal-700 hover:underline">
+                Sigma Mini
               </a>
               <span className="text-slate-300">|</span>
               <a href="/referral" className="text-amber-700 hover:underline">
