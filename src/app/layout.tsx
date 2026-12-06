@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
-const SITE_URL = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://www.botmd.site';
+const SITE_URL = 'https://www.botmd.site';
 const PREVIEW_IMG = `${SITE_URL}/saqib-md-preview.jpg`;
 
 export const viewport: Viewport = {
