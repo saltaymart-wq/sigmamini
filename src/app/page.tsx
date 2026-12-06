@@ -2490,7 +2490,7 @@ export default function PairPage() {
               Free 24/7 Multi-Device WhatsApp Bot — Complete Guide &amp; FAQ
             </h2>
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
-              <a href="/saqib-bot" className="text-emerald-700 hover:underline">
+              <a href="https://www.mrsaqib.me/saqib-bot" target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:underline">
                 Saqib Bot Specs
               </a>
               <span className="text-slate-300">|</span>
@@ -2498,7 +2498,7 @@ export default function PairPage() {
                 Join Refferal Giveaway
               </a>
               <span className="text-slate-300">|</span>
-              <a href="/tools" className="text-sky-700 hover:underline">
+              <a href="https://www.mrsaqib.me/tools" target="_blank" rel="noopener noreferrer" className="text-sky-700 hover:underline">
                 Developer Tools OS
               </a>
             </div>
@@ -2506,7 +2506,7 @@ export default function PairPage() {
 
           <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">
             <strong>Saqib MD WhatsApp Bot</strong> is a free, cloud-hosted 24/7 WhatsApp automation and AI assistant built by{' '}
-            <a href="/" className="font-bold text-slate-900 underline hover:text-emerald-700">
+            <a href="https://www.mrsaqib.me/" target="_blank" rel="noopener noreferrer" className="font-bold text-slate-900 underline hover:text-emerald-700">
               Muhammad Saqib (Mr Saqib / mrsaqib242)
             </a>
             . Powered by <strong>49 Main Cluster nodes</strong> and <strong>74 Sigma Mini Cluster nodes</strong> on Baileys Multi-Device WebSockets, you can activate a working WhatsApp bot directly from your browser using an 8-digit Linked Devices pairing code or QR scan — no Termux commands, no VPS bills, and no keeping your phone permanently online.
