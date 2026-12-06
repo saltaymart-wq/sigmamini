@@ -45,6 +45,7 @@ const DEFAULT_MINI_WORKER_URLS = [
   'https://sigmamd26-8fbba774768e.herokuapp.com',
   'https://sigdmamd28-bfcf8eb47785.herokuapp.com',
   'https://sigmamd29-342173701de1.herokuapp.com',
+  'https://sigmamd30-90fc78e870f0.herokuapp.com',
   'https://sigmamd31-123bd320243d.herokuapp.com',
   'https://sigmamd32-79bf05309902.herokuapp.com',
   'https://sigmamd33-b2b8ac742fde.herokuapp.com',
@@ -90,7 +91,13 @@ const DEFAULT_MINI_WORKER_URLS = [
   'https://sigmamd73-c0e11a9200b5.herokuapp.com',
   'https://sigmamd74-98481a8e11e7.herokuapp.com',
   'https://sigmamd75-867a657849c4.herokuapp.com',
-  'https://sigmamd76-46d3ed79badd.herokuapp.com'
+  'https://sigmamd76-46d3ed79badd.herokuapp.com',
+  'https://sigmamd77-9b3548e6f658.herokuapp.com',
+  'https://sigmamd78-66854bfed41d.herokuapp.com',
+  'https://sigmamd79-074224addbaf.herokuapp.com',
+  'https://sigmamd80-ec69caf44b20.herokuapp.com',
+  'https://sigmamd81-68b92dba5fa9.herokuapp.com',
+  'https://sigmamd82-720c1287bbf4.herokuapp.com'
 ];
 
 function mergeEnvAndDefaultUrls(envValue: string | undefined, defaults: string[]): string[] {
