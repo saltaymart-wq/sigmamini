@@ -70,12 +70,15 @@ interface SummaryDTO {
 function formatTimeRemaining(endsAtIso: string): string {
   const diff = new Date(endsAtIso).getTime() - Date.now();
   if (isNaN(diff) || diff <= 0) return 'Round Ended';
-  const days = Math.floor(diff / (24 * 60 * 60 * 1000));
-  const hours = Math.floor((diff % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+  const totalHours = Math.floor(diff / (60 * 60 * 1000));
   const mins = Math.floor((diff % (60 * 60 * 1000)) / (60 * 1000));
   const secs = Math.floor((diff % (60 * 1000)) / 1000);
-  if (days > 0) return `${days}d ${hours}h ${mins}m left`;
-  return `${hours.toString().padStart(2, '0')}h ${mins.toString().padStart(2, '0')}m ${secs.toString().padStart(2, '0')}s`;
+  if (totalHours > 48) {
+    const days = Math.floor(diff / (24 * 60 * 60 * 1000));
+    const hours = Math.floor((diff % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+    return `${days}d ${hours}h ${mins}m left`;
+  }
+  return `${totalHours.toString().padStart(2, '0')}h ${mins.toString().padStart(2, '0')}m ${secs.toString().padStart(2, '0')}s left`;
 }
 
 export default function ReferralGiveawayPage() {
