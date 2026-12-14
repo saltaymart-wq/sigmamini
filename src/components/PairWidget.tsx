@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { KeyRound, Copy, Check, Loader2, ShieldAlert, RefreshCw, ExternalLink } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa6';
+import { apiUrl } from '@/lib/clientHelpers';
 
 const COUNTRY_CHIPS = [
   { code: '92', label: 'PK +92' },
@@ -49,7 +50,7 @@ export function PairWidget({
   useEffect(() => {
     // Only fetch creator slots client-side if SSR didn't already provide slotsLeft
     if (!username || slotsLeft !== undefined) return;
-    fetch(`/api/creators/${encodeURIComponent(username)}`)
+    fetch(apiUrl(`/api/creators/${encodeURIComponent(username)}`))
       .then((r) => r.json())
       .then((data) => {
         if (data?.creator?.activePairs !== undefined) {
@@ -116,7 +117,7 @@ export function PairWidget({
       if (mode === 'pool') {
         let candidateWorkers = Array.isArray(poolWorkers) ? poolWorkers : [];
         if (candidateWorkers.length === 0) {
-          const statsRes = await fetch('/api/workers/stats').catch(() => null);
+          const statsRes = await fetch(apiUrl('/api/workers/stats')).catch(() => null);
           const statsJson = await statsRes?.json().catch(() => null);
           if (Array.isArray(statsJson?.poolWorkers)) {
             candidateWorkers = statsJson.poolWorkers;
@@ -146,7 +147,7 @@ export function PairWidget({
         }
       }
 
-      const res = await fetch('/api/tenant/pair', {
+      const res = await fetch(apiUrl('/api/tenant/pair'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { apiUrl } from '@/lib/clientHelpers';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -92,7 +93,7 @@ export default function MasterControlsPanel({ getAuthHeaders, onOpenPingTab }: M
     setLoadingInit(true);
     try {
       const headers = await getAuthHeaders(false);
-      const res = await fetch('/api/admin/master-controls', { headers, cache: 'no-store' });
+      const res = await fetch(apiUrl('/api/admin/master-controls'), { headers, cache: 'no-store' });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.success) {
         if (data.nodesSummary) setNodesSummary(data.nodesSummary);
@@ -116,7 +117,7 @@ export default function MasterControlsPanel({ getAuthHeaders, onOpenPingTab }: M
     setStatusMsg('');
     try {
       const headers = await getAuthHeaders(true);
-      const res = await fetch('/api/admin/master-controls', {
+      const res = await fetch(apiUrl('/api/admin/master-controls'), {
         method: 'POST',
         headers,
         body: JSON.stringify({ scope, ...payload })
@@ -182,7 +183,7 @@ export default function MasterControlsPanel({ getAuthHeaders, onOpenPingTab }: M
     setStatusMsg('');
     try {
       const headers = await getAuthHeaders(true);
-      const res = await fetch('/api/admin/master-controls', {
+      const res = await fetch(apiUrl('/api/admin/master-controls'), {
         method: 'POST',
         headers,
         body: JSON.stringify({ scope, action: 'afc_toggle', jid })
@@ -214,7 +215,7 @@ export default function MasterControlsPanel({ getAuthHeaders, onOpenPingTab }: M
     setStatusMsg('');
     try {
       const headers = await getAuthHeaders(true);
-      const res = await fetch('/api/admin/master-controls', {
+      const res = await fetch(apiUrl('/api/admin/master-controls'), {
         method: 'POST',
         headers,
         body: JSON.stringify({ scope, action: 'afc_del', jid })
@@ -261,7 +262,7 @@ export default function MasterControlsPanel({ getAuthHeaders, onOpenPingTab }: M
     setStatusMsg('');
     try {
       const headers = await getAuthHeaders(true);
-      const res = await fetch('/api/admin/master-controls', {
+      const res = await fetch(apiUrl('/api/admin/master-controls'), {
         method: 'POST',
         headers,
         body: JSON.stringify({ scope, action: 'arc_toggle', jid })
@@ -293,7 +294,7 @@ export default function MasterControlsPanel({ getAuthHeaders, onOpenPingTab }: M
     setStatusMsg('');
     try {
       const headers = await getAuthHeaders(true);
-      const res = await fetch('/api/admin/master-controls', {
+      const res = await fetch(apiUrl('/api/admin/master-controls'), {
         method: 'POST',
         headers,
         body: JSON.stringify({ scope, action: 'arc_del', jid })

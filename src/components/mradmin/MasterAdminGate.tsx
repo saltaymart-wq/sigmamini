@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Lock, LogIn, Loader2 } from 'lucide-react';
+import { apiUrl } from '@/lib/clientHelpers';
 
 interface MasterAdminGateProps {
   onAuthSuccess: (masterKey: string) => void;
@@ -33,7 +34,7 @@ export function MasterAdminGate({ onAuthSuccess, initialError }: MasterAdminGate
     setError('');
 
     try {
-      const res = await fetch('/api/admin/mradmin', {
+      const res = await fetch(apiUrl('/api/admin/mradmin'), {
         headers: { 'x-master-key': cleanKey }
       });
       const data = await res.json().catch(() => ({}));

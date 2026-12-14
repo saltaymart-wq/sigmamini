@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { ServerSessionGroup, UniqueNumberItem } from '@/lib/liveSessionsAggregator';
 import { aggregateClusterTelemetry } from '@/lib/liveSessionsAggregator';
+import { apiUrl } from '@/lib/clientHelpers';
 
 interface GlobalPingConsoleProps {
   getAuthHeaders: (includeJson?: boolean) => Promise<Record<string, string>>;
@@ -90,7 +91,7 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
     setLoadingNodes(true);
     try {
       const headers = await getAuthHeaders(false);
-      const miniRes = await fetch('/api/admin/live-sessions?cluster=mini', { headers, cache: 'no-store' });
+      const miniRes = await fetch(apiUrl('/api/admin/live-sessions?cluster=mini'), { headers, cache: 'no-store' });
       const miniJson = await miniRes.json().catch(() => null);
       const miniGroups: ServerSessionGroup[] = Array.isArray(miniJson?.sessions) ? miniJson.sessions : [];
 
@@ -105,7 +106,7 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
         }
       }
 
-      const mainRes = await fetch('/api/admin/live-sessions?cluster=main', { headers, cache: 'no-store' });
+      const mainRes = await fetch(apiUrl('/api/admin/live-sessions?cluster=main'), { headers, cache: 'no-store' });
       const mainJson = await mainRes.json().catch(() => null);
       const mainGroups: ServerSessionGroup[] = Array.isArray(mainJson?.sessions) ? mainJson.sessions : [];
 
@@ -270,7 +271,7 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
         preferredSingleNodeUrl = matchSrv?.baseUrl;
       }
 
-      const res = await fetch('/api/admin/send-ping', {
+      const res = await fetch(apiUrl('/api/admin/send-ping'), {
         method: 'POST',
         headers,
         body: JSON.stringify({

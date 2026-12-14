@@ -2,8 +2,34 @@ export const RESERVED_SLUGS = new Set([
   'admin', 'admin-panel', 'mradmin', 'api', 'create', 'login', 'signup', 'register',
   'dashboard', 'pair', 'pool', 'health', 'ping', 'static', 'assets', '_next',
   'public', 'robots', 'sitemap', 'favicon', 'icon', 'about', 'faq', 'whatsapp-bot',
-  'og-image', 'og-imagepng', 'bot'
+  'og-image', 'og-imagepng', 'bot', 'mini', 'referral', 'giveaway', 'press', 'r'
 ]);
+
+const CONFIGURED_API_BASE = (() => {
+  const raw = (process.env.NEXT_PUBLIC_API_BASE_URL || '')
+    .trim()
+    .replace(/\/+$/, '');
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+    return parsed.origin + (parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, ''));
+  } catch {
+    return '';
+  }
+})();
+
+export function getApiBaseUrl(): string {
+  return CONFIGURED_API_BASE;
+}
+
+export function apiUrl(path: string): string {
+  const raw = String(path || '').trim();
+  if (!raw) return CONFIGURED_API_BASE || '/';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  const cleanPath = raw.startsWith('/') ? raw : `/${raw}`;
+  return CONFIGURED_API_BASE ? `${CONFIGURED_API_BASE}${cleanPath}` : cleanPath;
+}
 
 export function normalizeClientUsername(raw: unknown): string {
   return String(raw || '')
@@ -61,6 +87,20 @@ export function resolveAdminSlugFromLocation(): string {
   }
   if (first.startsWith('admin') && first !== 'admin-panel') {
     return normalizeClientUsername(first.slice(5));
+  }
+  return '';
+}
+
+export function resolveReferralSlugFromLocation(): string {
+  if (typeof window === 'undefined') return '';
+  const q = new URLSearchParams(window.location.search);
+  const fromQuery = normalizeClientUsername(q.get('u') || q.get('ref') || '');
+  if (fromQuery && !RESERVED_SLUGS.has(fromQuery)) {
+    return fromQuery;
+  }
+  const segs = window.location.pathname.split('/').filter(Boolean);
+  if (String(segs[0] || '').toLowerCase() === 'r' && segs[1]) {
+    return normalizeClientUsername(segs[1]);
   }
   return '';
 }

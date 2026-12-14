@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { PortalShell } from '@/components/PortalShell';
 import { ImageKitUploader } from '@/components/ImageKitUploader';
 import { getSupabaseBrowser, getFreshSession, resolveCreatorUsernameForUser, fetchWithFreshAuth } from '@/lib/supabaseClients';
+import { apiUrl } from '@/lib/clientHelpers';
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Copy, Check, ExternalLink } from 'lucide-react';
 
 export default function CreateBotPage() {
@@ -64,7 +65,7 @@ export default function CreateBotPage() {
         }
       })();
 
-      fetch('/api/workers/stats')
+      fetch(apiUrl('/api/workers/stats'))
         .then((r) => r.json())
         .then((d) => {
           if (d?.quotaSettings && active) {
@@ -84,7 +85,7 @@ export default function CreateBotPage() {
 
   async function savePatch(fields: Record<string, unknown>) {
     const cleanUser = username.toLowerCase().replace(/[^a-z0-9_-]/g, '');
-    const res = await fetchWithFreshAuth(`/api/creators/${encodeURIComponent(cleanUser)}`, {
+    const res = await fetchWithFreshAuth(apiUrl(`/api/creators/${encodeURIComponent(cleanUser)}`), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(fields)
@@ -143,7 +144,7 @@ export default function CreateBotPage() {
         // ignore
       }
 
-      const res = await fetch('/api/auth/signup', {
+      const res = await fetch(apiUrl('/api/auth/signup'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -235,7 +236,7 @@ export default function CreateBotPage() {
       let resolvedJid = channelJid;
       let resolvedName = channelName;
       if (channelLink.trim()) {
-        const resCh = await fetch('/api/resolve-channel', {
+        const resCh = await fetch(apiUrl('/api/resolve-channel'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ channelLink })

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ImagePlus, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabaseClients';
+import { apiUrl } from '@/lib/clientHelpers';
 
 export function ImageKitUploader({
   currentUrl,
@@ -35,7 +36,7 @@ export function ImageKitUploader({
       const token = sessData.session?.access_token;
       if (!token) throw new Error('Session expired — please sign in again.');
 
-      const authRes = await fetch('/api/imagekit-auth', {
+      const authRes = await fetch(apiUrl('/api/imagekit-auth'), {
         headers: { Authorization: `Bearer ${token}` }
       });
       const authJson = await authRes.json();

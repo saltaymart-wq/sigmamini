@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { apiUrl } from '@/lib/clientHelpers';
 import {
   CheckCircle2,
   Clock,
@@ -132,7 +133,7 @@ export default function ReferralGiveawayPage() {
       const qs = new URLSearchParams();
       if (did) qs.set('deviceId', did);
       if (bfp) qs.set('browserFp', bfp);
-      const res = await fetch(`/api/referral/me?${qs.toString()}`, { cache: 'no-store' });
+      const res = await fetch(apiUrl(`/api/referral/me?${qs.toString()}`), { cache: 'no-store' });
       const data = await res.json();
       if (res.ok && data.success) {
         const resolvedDid = data.deviceId || did;
@@ -168,7 +169,7 @@ export default function ReferralGiveawayPage() {
       const qs = new URLSearchParams({ limit: '50' });
       const trimmedSearch = search.trim();
       if (trimmedSearch) qs.set('search', trimmedSearch);
-      const res = await fetch(`/api/referral/leaderboard?${qs.toString()}`);
+      const res = await fetch(apiUrl(`/api/referral/leaderboard?${qs.toString()}`));
       const data = await res.json();
       if (res.ok && data.success) {
         if (data.config) setConfig(data.config);
@@ -225,7 +226,7 @@ export default function ReferralGiveawayPage() {
       recordedOpenRef.current = true;
       document.cookie = `sigma_ref=${encodeURIComponent(ref)}; path=/; max-age=604800; SameSite=Lax`;
       try { window.localStorage.setItem('sigma_ref', ref); } catch {}
-      fetch('/api/referral/open', {
+      fetch(apiUrl('/api/referral/open'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -275,7 +276,7 @@ export default function ReferralGiveawayPage() {
         const qs = new URLSearchParams({ check: cleaned });
         if (deviceId) qs.set('deviceId', deviceId);
         if (browserFp) qs.set('browserFp', browserFp);
-        const res = await fetch(`/api/referral/me?${qs.toString()}`, { cache: 'no-store' });
+        const res = await fetch(apiUrl(`/api/referral/me?${qs.toString()}`), { cache: 'no-store' });
         const data = await res.json();
         if (data?.checkResult) {
           setAvailState({
@@ -306,7 +307,7 @@ export default function ReferralGiveawayPage() {
 
     setClaiming(true);
     try {
-      const res = await fetch('/api/referral/claim', {
+      const res = await fetch(apiUrl('/api/referral/claim'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

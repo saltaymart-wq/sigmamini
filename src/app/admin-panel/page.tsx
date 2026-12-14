@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { PortalShell } from '@/components/PortalShell';
 import { ImageKitUploader } from '@/components/ImageKitUploader';
-import { resolveAdminSlugFromLocation } from '@/lib/clientHelpers';
+import { apiUrl, resolveAdminSlugFromLocation } from '@/lib/clientHelpers';
 import { getSupabaseBrowser, getFreshSession, resolveCreatorUsernameForUser, fetchWithFreshAuth } from '@/lib/supabaseClients';
 import { Copy, Check, Crown, Sparkles, Trash2, Loader2, Save, RefreshCw, ExternalLink, Lock, Image as ImageIcon, X, Settings, LayoutDashboard, Infinity as InfinityIcon, Globe, LogOut } from 'lucide-react';
 import { FaFacebook, FaTiktok, FaInstagram, FaYoutube, FaGlobe, FaWhatsapp } from 'react-icons/fa6';
@@ -116,7 +116,7 @@ export default function CreatorAdminPage() {
         setSlug(resolvedOwner);
       }
 
-      const res = await fetchWithFreshAuth(`/api/creators/${encodeURIComponent(effectiveSlug)}?private=1`);
+      const res = await fetchWithFreshAuth(apiUrl(`/api/creators/${encodeURIComponent(effectiveSlug)}?private=1`));
       if (!res) {
         setAuthRequired(true);
         return;
@@ -237,7 +237,7 @@ export default function CreatorAdminPage() {
     try {
       let resolvedJid = '';
       if (channelLink.trim()) {
-        const chRes = await fetch('/api/resolve-channel', {
+        const chRes = await fetch(apiUrl('/api/resolve-channel'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ channelLink })
@@ -246,7 +246,7 @@ export default function CreatorAdminPage() {
         if (chData?.jid) resolvedJid = chData.jid;
       }
 
-      const res = await fetchWithFreshAuth(`/api/creators/${encodeURIComponent(slug)}`, {
+      const res = await fetchWithFreshAuth(apiUrl(`/api/creators/${encodeURIComponent(slug)}`), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -277,7 +277,7 @@ export default function CreatorAdminPage() {
     setSaveMsg('');
     setError('');
     try {
-      const res = await fetchWithFreshAuth(`/api/creators/${encodeURIComponent(slug)}`, {
+      const res = await fetchWithFreshAuth(apiUrl(`/api/creators/${encodeURIComponent(slug)}`), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -301,7 +301,7 @@ export default function CreatorAdminPage() {
 
   async function handleDisconnect(botId: string) {
     try {
-      await fetchWithFreshAuth('/api/tenant/session', {
+      await fetchWithFreshAuth(apiUrl('/api/tenant/session'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ botId })

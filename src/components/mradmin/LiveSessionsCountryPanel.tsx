@@ -23,6 +23,7 @@ import {
   ServerSessionGroup,
   UniqueNumberItem
 } from '@/lib/liveSessionsAggregator';
+import { apiUrl } from '@/lib/clientHelpers';
 
 interface LiveSessionsPayload {
   success: boolean;
@@ -60,7 +61,7 @@ export default function LiveSessionsCountryPanel({ getAuthHeaders }: LiveSession
 
       // Step 1: Scan Mini cluster first (fast, ~3-5s) so results appear right away
       setScanStage('Scanning Mini Cluster...');
-      const miniRes = await fetch('/api/admin/live-sessions?cluster=mini', {
+      const miniRes = await fetch(apiUrl('/api/admin/live-sessions?cluster=mini'), {
         headers,
         cache: 'no-store'
       });
@@ -78,7 +79,7 @@ export default function LiveSessionsCountryPanel({ getAuthHeaders }: LiveSession
 
       // Step 2: Scan Main cluster cleanly without socket contention across all ~49 nodes
       setScanStage('Scanning Main Cluster...');
-      const mainRes = await fetch('/api/admin/live-sessions?cluster=main', {
+      const mainRes = await fetch(apiUrl('/api/admin/live-sessions?cluster=main'), {
         headers,
         cache: 'no-store'
       });

@@ -1,24 +1,23 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Gift, ArrowRight } from 'lucide-react';
+import { apiUrl, resolveReferralSlugFromLocation } from '@/lib/clientHelpers';
 import {
   getClientBrowserFingerprint,
   getOrCreateClientDeviceId
 } from '@/lib/visitorFingerprint';
 
 export default function ReferralRedirectPage() {
-  const params = useParams();
   const router = useRouter();
-  const raw = String(params?.username || '')
-    .trim()
-    .toLowerCase()
-    .replace(/^@+/, '')
-    .replace(/[^a-z0-9_-]/g, '');
+  const [slug, setSlug] = useState('');
 
   useEffect(() => {
+    const raw = resolveReferralSlugFromLocation();
+    setSlug(raw);
+
     if (!raw || raw.length < 3 || raw.length > 24) {
       router.replace('/referral');
       return;
@@ -34,7 +33,7 @@ export default function ReferralRedirectPage() {
     const deviceId = getOrCreateClientDeviceId();
     const browserFp = getClientBrowserFingerprint();
 
-    fetch('/api/referral/open', {
+    fetch(apiUrl('/api/referral/open'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -48,7 +47,7 @@ export default function ReferralRedirectPage() {
       .finally(() => {
         router.replace(`/?ref=${encodeURIComponent(raw)}`);
       });
-  }, [raw, router]);
+  }, [router]);
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
@@ -57,13 +56,13 @@ export default function ReferralRedirectPage() {
           <Gift className="w-6 h-6 text-emerald-600" />
         </div>
         <h1 className="text-lg font-black text-slate-900">
-          {raw ? `Opening @${raw}'s Referral Link...` : 'Redirecting to Referral Hub...'}
+          {slug ? `Opening @${slug}'s Referral Link...` : 'Redirecting to Referral Hub...'}
         </h1>
         <p className="text-xs text-slate-600">
           Aapko free 24/7 WhatsApp Bot pairing page par bheja ja raha hai.
         </p>
         <Link
-          href={raw ? `/?ref=${encodeURIComponent(raw)}` : '/referral'}
+          href={slug ? `/?ref=${encodeURIComponent(slug)}` : '/referral'}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition"
         >
           <span>Continue Now</span>

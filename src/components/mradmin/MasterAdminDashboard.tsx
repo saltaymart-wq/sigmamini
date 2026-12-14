@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { apiUrl } from '@/lib/clientHelpers';
 import {
   ShieldAlert,
   Users,
@@ -138,7 +139,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
     setActionMsg('');
     try {
       const headers = await getAuthHeaders(false);
-      const res = await fetch('/api/admin/mradmin', { headers });
+      const res = await fetch(apiUrl('/api/admin/mradmin'), { headers });
       const json = await res.json();
 
       if (!res.ok || !json.success) {
@@ -196,7 +197,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
         if (chunks.length > 1) {
           setActionMsg(`Waking Heroku dynos... Wave ${i + 1}/${chunks.length}`);
         }
-        const res = await fetch('/api/admin/mradmin', {
+        const res = await fetch(apiUrl('/api/admin/mradmin'), {
           method: 'POST',
           headers,
           body: JSON.stringify({
@@ -230,7 +231,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
     setLoading(true);
     try {
       const headers = await getAuthHeaders(true);
-      const res = await fetch('/api/admin/mradmin', {
+      const res = await fetch(apiUrl('/api/admin/mradmin'), {
         method: 'POST',
         headers,
         body: JSON.stringify({ action: 'toggle_antiabuse', enabled: nextVal })
@@ -251,7 +252,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
     setLoading(true);
     try {
       const headers = await getAuthHeaders(true);
-      const res = await fetch('/api/admin/mradmin', {
+      const res = await fetch(apiUrl('/api/admin/mradmin'), {
         method: 'POST',
         headers,
         body: JSON.stringify({ action: 'toggle_suspension', creatorId, suspend: nextVal })
@@ -273,7 +274,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
     setActionMsg('');
     try {
       const headers = await getAuthHeaders(true);
-      const res = await fetch('/api/admin/mradmin', {
+      const res = await fetch(apiUrl('/api/admin/mradmin'), {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -314,7 +315,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
           : freeMaxBotsInput;
 
       const headers = await getAuthHeaders(true);
-      const res = await fetch('/api/admin/mradmin', {
+      const res = await fetch(apiUrl('/api/admin/mradmin'), {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -361,7 +362,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
     setLoading(true);
     try {
       const headers = await getAuthHeaders(true);
-      const res = await fetch('/api/admin/mradmin', {
+      const res = await fetch(apiUrl('/api/admin/mradmin'), {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -392,7 +393,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
     setLoading(true);
     try {
       const headers = await getAuthHeaders(true);
-      const res = await fetch('/api/admin/mradmin', {
+      const res = await fetch(apiUrl('/api/admin/mradmin'), {
         method: 'POST',
         headers,
         body: JSON.stringify({ action: 'delete_creator', creatorId })

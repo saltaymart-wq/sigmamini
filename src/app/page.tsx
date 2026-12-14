@@ -7,6 +7,7 @@ import {
   getOrCreateClientDeviceId
 } from '../lib/visitorFingerprint';
 import { MINI_CLUSTER_CONFIG, MiniClusterNode } from '../lib/miniClusterNodes';
+import { apiUrl } from '../lib/clientHelpers';
 
 const AVATAR_IMAGE = '/avatar.png';
 const AVATAR_FALLBACK = 'https://ik.imagekit.io/19imy4f1u/lite_1775822697436_IXJPba-z2.png';
@@ -215,7 +216,7 @@ export default function PairPage() {
       try { window.localStorage.setItem('sigma_ref', resolved); } catch {}
       const deviceId = getOrCreateClientDeviceId();
       const browserFp = getClientBrowserFingerprint();
-      fetch('/api/referral/open', {
+      fetch(apiUrl('/api/referral/open'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -235,7 +236,7 @@ export default function PairPage() {
           const pendingEngine: 'main' | 'mini' = parsed?.engine === 'mini' ? 'mini' : 'main';
           const pendingTs = Number(parsed?.ts || 0);
           if (pendingPhone.length >= 10 && Date.now() - pendingTs < 24 * 60 * 60 * 1000) {
-            fetch('/api/referral/verify-pair', {
+            fetch(apiUrl('/api/referral/verify-pair'), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -291,7 +292,7 @@ export default function PairPage() {
   ) => {
     if (!refCode || refCode.length < 3 || !nodeUrl) return;
     try {
-      const res = await fetch('/api/referral/start-pair', {
+      const res = await fetch(apiUrl('/api/referral/start-pair'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -353,7 +354,7 @@ export default function PairPage() {
     try {
       const deviceId = getOrCreateClientDeviceId();
       const browserFp = getClientBrowserFingerprint();
-      const res = await fetch('/api/referral/verify-pair', {
+      const res = await fetch(apiUrl('/api/referral/verify-pair'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -401,7 +402,7 @@ export default function PairPage() {
             res = await fetch(directUrl, { signal: AbortSignal.timeout(4000) }).catch(() => null);
             if (!res || !res.ok) {
               const miniNodeQ = activeMiniNodeRef.current ? `&node=${encodeURIComponent(activeMiniNodeRef.current)}` : '';
-              res = await fetch(`/api/mini-pair?action=status&number=${encodeURIComponent(pairedNumber)}${miniNodeQ}`, {
+              res = await fetch(apiUrl(`/api/mini-pair?action=status&number=${encodeURIComponent(pairedNumber)}${miniNodeQ}`), {
                 signal: AbortSignal.timeout(5500)
               }).catch(() => null);
             }
@@ -411,7 +412,7 @@ export default function PairPage() {
             const directUrl = `${targetNode}/api/pair/status?number=${encodeURIComponent(pairedNumber)}`;
             res = await fetch(directUrl, { signal: AbortSignal.timeout(4000) }).catch(() => null);
             if (!res || !res.ok) {
-              res = await fetch(`/api/bot-pair?action=status&number=${encodeURIComponent(pairedNumber)}&node=${encodeURIComponent(targetNode)}`);
+              res = await fetch(apiUrl(`/api/bot-pair?action=status&number=${encodeURIComponent(pairedNumber)}&node=${encodeURIComponent(targetNode)}`));
             }
           }
           if (res && res.ok) {
@@ -862,7 +863,7 @@ export default function PairPage() {
       // Last-resort Vercel serverless fallback ONLY if all direct Browser -> Heroku calls failed
       if (!finalMiniCode && !fatalValidationError) {
         try {
-          const res = await fetch('/api/mini-pair', {
+          const res = await fetch(apiUrl('/api/mini-pair'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -984,7 +985,7 @@ export default function PairPage() {
     if (!finalCode && !mainAlreadyConnected) {
       try {
         const customParam = showCustomCode && customCode.trim() ? `&custom=${encodeURIComponent(customCode.trim().toUpperCase())}` : '';
-        const res = await fetch(`/api/bot-pair?number=${encodeURIComponent(cleanInput)}${customParam}${activeRefParam}`);
+        const res = await fetch(apiUrl(`/api/bot-pair?number=${encodeURIComponent(cleanInput)}${customParam}${activeRefParam}`));
         if (res.ok) {
           const data = await res.json();
           if (data.clusterNode) {

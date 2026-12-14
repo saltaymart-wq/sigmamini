@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { PortalShell } from '@/components/PortalShell';
 import { MasterAdminGate } from '@/components/mradmin/MasterAdminGate';
 import { getSupabaseBrowser } from '@/lib/supabaseClients';
+import { apiUrl } from '@/lib/clientHelpers';
 import { Loader2 } from 'lucide-react';
 
 /**
@@ -59,7 +60,7 @@ export default function MasterAdminPage() {
       }
 
       try {
-        const res = await fetch('/api/admin/mradmin', { headers });
+        const res = await fetch(apiUrl('/api/admin/mradmin'), { headers });
         const data = await res.json();
         if (active && res.ok && data?.success) {
           if (savedKey) setMasterKey(savedKey);

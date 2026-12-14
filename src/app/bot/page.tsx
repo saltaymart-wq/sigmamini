@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { PortalShell } from '@/components/PortalShell';
 import { PairWidget } from '@/components/PairWidget';
-import { resolveBotUsernameFromLocation, sanitizeClientHttpUrl } from '@/lib/clientHelpers';
+import { apiUrl, resolveBotUsernameFromLocation, sanitizeClientHttpUrl } from '@/lib/clientHelpers';
 import { ExternalLink, Crown, Sparkles, UserCheck, Bot, Loader2 } from 'lucide-react';
 import { FaFacebook, FaTiktok, FaInstagram, FaYoutube, FaGlobe, FaWhatsapp } from 'react-icons/fa6';
 
@@ -112,7 +112,7 @@ export default function BotPage() {
       return;
     }
 
-    fetch(`/api/creators/${encodeURIComponent(username)}`)
+    fetch(apiUrl(`/api/creators/${encodeURIComponent(username)}`))
       .then(async (res) => {
         if (!res.ok) return null;
         return res.json().catch(() => null);

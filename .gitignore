@@ -8,6 +8,7 @@ node_modules/
 out/
 build/
 dist/
+.static-build-stash/
 
 # Logs & debugging
 npm-debug.log*

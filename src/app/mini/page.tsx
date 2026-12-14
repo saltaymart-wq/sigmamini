@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { PortalShell } from '@/components/PortalShell';
 import { PairWidget } from '@/components/PairWidget';
 import { Bot, Sparkles, Users, Layers, Shield, ArrowRight } from 'lucide-react';
+import { apiUrl } from '@/lib/clientHelpers';
 
 const PORTAL_HOST = (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://www.botmd.site')
   .replace(/^https?:\/\//i, '')
@@ -26,7 +27,7 @@ export default function HomePage() {
       setPortalHost(window.location.host);
     }
     let active = true;
-    fetch('/api/workers/stats')
+    fetch(apiUrl('/api/workers/stats'))
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!active || !data?.success) return;
