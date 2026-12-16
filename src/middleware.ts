@@ -10,9 +10,15 @@ const ALLOWED_EXACT_ORIGINS = new Set([
   'http://127.0.0.1:3005'
 ]);
 
+const RAILWAY_PUBLIC_ORIGIN = process.env.RAILWAY_PUBLIC_DOMAIN
+  ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '')}`
+  : '';
+
 const EXTRA_ORIGINS = new Set(
-  (process.env.CORS_ALLOWED_ORIGINS || '')
-    .split(',')
+  [
+    ...(process.env.CORS_ALLOWED_ORIGINS || '').split(','),
+    RAILWAY_PUBLIC_ORIGIN
+  ]
     .map((s) => s.trim().replace(/\/+$/, ''))
     .filter(Boolean)
 );

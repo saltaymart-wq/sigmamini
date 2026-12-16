@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
         async rewrites() {
           return {
             beforeFiles: [
+              {
+                source: '/health',
+                destination: '/api/health'
+              },
               // Support both /adminmrsaqib AND /admin/mrsaqib via static CSR shell
               {
                 source: '/admin:username([a-zA-Z0-9_-]{3,24})',
