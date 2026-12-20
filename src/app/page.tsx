@@ -2,10 +2,6 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import {
-  getClientBrowserFingerprint,
-  getOrCreateClientDeviceId
-} from '../lib/visitorFingerprint';
 import { MINI_CLUSTER_CONFIG, MiniClusterNode } from '../lib/miniClusterNodes';
 import { apiUrl } from '../lib/clientHelpers';
 
@@ -115,7 +111,6 @@ export default function PairPage() {
   const pathname = usePathname();
   const isAliasBotRoute = pathname !== '/' && pathname !== '/bot';
   const [botEngine, setBotEngine] = useState<'main' | 'mini'>('main');
-  const [activeRef, setActiveRef] = useState<string>('');
   const [activeTab, setActiveTab] = useState<'code' | 'qr'>('code');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [customCode, setCustomCode] = useState('SAQ1BXMD');
@@ -131,12 +126,6 @@ export default function PairPage() {
 
   const [countdown, setCountdown] = useState<number>(120);
   const [isConnected, setIsConnected] = useState<boolean>(false);
-  const [referralSynced, setReferralSynced] = useState<boolean>(false);
-  const [manualVerifying, setManualVerifying] = useState<boolean>(false);
-  const [manualVerifyMsg, setManualVerifyMsg] = useState<string | null>(null);
-  const syncedPairKeyRef = useRef<string>('');
-  const pairTokenRef = useRef<string>('');
-  const lastResumeVerifyAtRef = useRef<number>(0);
 
   // QR state
   const [qrLoading, setQrLoading] = useState(false);
@@ -209,75 +198,6 @@ export default function PairPage() {
     };
   }, []);
 
-  // Capture and persist ?ref= / ?refq= referral attribution across page reloads
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const q = new URLSearchParams(window.location.search);
-    const fromUrl = q.get('refq') || q.get('ref') || (window.location.search.match(/[?&]refq?\??=([a-zA-Z0-9_-]{3,24})/i)?.[1] ?? '');
-    const fromCookie = document.cookie.match(/(?:^|;\s*)sigma_ref=([^;]+)/)?.[1] || '';
-    const fromStorage = (() => {
-      try { return window.localStorage.getItem('sigma_ref') || ''; } catch { return ''; }
-    })();
-    const resolved = (fromUrl || decodeURIComponent(fromCookie) || fromStorage)
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, '');
-    if (resolved.length >= 3 && resolved.length <= 24) {
-      setActiveRef(resolved);
-      document.cookie = `sigma_ref=${encodeURIComponent(resolved)}; path=/; max-age=604800; SameSite=Lax`;
-      try { window.localStorage.setItem('sigma_ref', resolved); } catch {}
-      const deviceId = getOrCreateClientDeviceId();
-      const browserFp = getClientBrowserFingerprint();
-      fetch(apiUrl('/api/referral/open'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ref: resolved,
-          deviceId,
-          browserFp,
-          landingPath: fromUrl ? window.location.pathname : '/bot'
-        })
-      }).catch(() => {});
-
-      // Auto-verify any pending/recent paired number stored in this browser (zero manual click needed)
-      try {
-        const rawPending = window.localStorage.getItem('saqib_pending_pair');
-        if (rawPending) {
-          const parsed = JSON.parse(rawPending);
-          const pendingPhone = String(parsed?.phone || '').replace(/[^0-9]/g, '');
-          const pendingEngine: 'main' | 'mini' = parsed?.engine === 'mini' ? 'mini' : 'main';
-          const pendingTs = Number(parsed?.ts || 0);
-          if (pendingPhone.length >= 10 && Date.now() - pendingTs < 24 * 60 * 60 * 1000) {
-            fetch(apiUrl('/api/referral/verify-pair'), {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                phone: pendingPhone,
-                refCode: resolved,
-                botType: pendingEngine,
-                pairToken: typeof parsed?.pairToken === 'string' ? parsed.pairToken : '',
-                deviceId: getOrCreateClientDeviceId(),
-                browserFp: getClientBrowserFingerprint()
-              })
-            })
-              .then((r) => r.json().catch(() => null))
-              .then((d) => {
-                if (d?.verified) {
-                  setReferralSynced(true);
-                  setIsConnected(true);
-                  setPairedNumber(pendingPhone);
-                  try { window.localStorage.removeItem('saqib_pending_pair'); } catch {}
-                }
-              })
-              .catch(() => {});
-          } else {
-            window.localStorage.removeItem('saqib_pending_pair');
-          }
-        }
-      } catch {}
-    }
-  }, []);
-
   // Countdown timer
   useEffect(() => {
     if (pairingCode && countdown > 0 && !isConnected) {
@@ -296,120 +216,14 @@ export default function PairPage() {
     }
   }, [pairingCode, countdown, isConnected]);
 
-  const capturePrePairSnapshot = async (
-    phone: string,
-    engine: 'main' | 'mini',
-    refCode: string,
-    nodeUrl: string
-  ) => {
-    if (!refCode || refCode.length < 3 || !nodeUrl) return;
-    try {
-      const res = await fetch(apiUrl('/api/referral/start-pair'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phone,
-          refCode,
-          botType: engine,
-          nodeUrl,
-          deviceId: getOrCreateClientDeviceId(),
-          browserFp: getClientBrowserFingerprint()
-        })
-      });
-      const data = await res.json().catch(() => null);
-      if (res.ok && data?.pairToken) {
-        pairTokenRef.current = String(data.pairToken);
-        try {
-          window.localStorage.setItem(
-            'saqib_pending_pair',
-            JSON.stringify({ phone, engine, ref: refCode, pairToken: data.pairToken, ts: Date.now() })
-          );
-        } catch {}
-      }
-    } catch {}
-  };
-
-  const verifyConnectedReferral = async (
-    phone: string,
-    engine: 'main' | 'mini',
-    nodeUrl?: string,
-    forceRetry = false,
-    scanAll = true
-  ): Promise<{ verified: boolean; reason?: string; referrer?: string }> => {
-    let cleanPhone = String(phone || '').replace(/[^0-9]/g, '');
-    if (cleanPhone.startsWith('03') && cleanPhone.length === 11) {
-      cleanPhone = '92' + cleanPhone.slice(1);
-    } else if (cleanPhone.startsWith('3') && cleanPhone.length === 10) {
-      cleanPhone = '92' + cleanPhone;
-    }
-    if (!cleanPhone || cleanPhone.length < 10) return { verified: false, reason: 'invalid_phone' };
-    const storedRef = (() => {
-      if (activeRef) return activeRef;
-      if (typeof window === 'undefined') return '';
-      const q = new URLSearchParams(window.location.search);
-      const u = q.get('refq') || q.get('ref') || (window.location.search.match(/[?&]refq?\??=([a-zA-Z0-9_-]{3,24})/i)?.[1] ?? '');
-      const c = document.cookie.match(/(?:^|;\s*)sigma_ref=([^;]+)/)?.[1] || '';
-      let ls = '';
-      try { ls = window.localStorage.getItem('sigma_ref') || ''; } catch {}
-      return (u || decodeURIComponent(c) || ls).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
-    })();
-    if (!storedRef || storedRef.length < 3 || storedRef.length > 24) {
-      return { verified: false, reason: 'no_referral_attached' };
-    }
-
-    const dedupKey = `${engine}:${cleanPhone}:${storedRef}`;
-    if (!forceRetry && syncedPairKeyRef.current === dedupKey) {
-      return { verified: true, referrer: storedRef };
-    }
-    syncedPairKeyRef.current = dedupKey;
-
-    try {
-      const deviceId = getOrCreateClientDeviceId();
-      const browserFp = getClientBrowserFingerprint();
-      const res = await fetch(apiUrl('/api/referral/verify-pair'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phone: cleanPhone,
-          refCode: storedRef,
-          botType: engine,
-          nodeUrl: nodeUrl || '',
-          pairToken: pairTokenRef.current || '',
-          scanAll,
-          deviceId,
-          browserFp
-        })
-      });
-      const data = await res.json().catch(() => null);
-      if (res.ok && data?.verified) {
-        setReferralSynced(true);
-        try { window.localStorage.removeItem('saqib_pending_pair'); } catch {}
-        addLog(`🏆 Giveaway Referral Verified for @${data.referrer || storedRef}!`, 'success');
-        return { verified: true, referrer: data.referrer || storedRef, reason: data.reason };
-      }
-      syncedPairKeyRef.current = '';
-      if (data?.reason && data.reason !== 'not_connected_on_cluster') {
-        addLog(`ℹ️ Referral verify status: ${data.reason}`, 'info');
-      }
-      return { verified: false, reason: data?.reason || 'not_connected_on_cluster' };
-    } catch {
-      syncedPairKeyRef.current = '';
-      return { verified: false, reason: 'network_error' };
-    }
-  };
-
-  // Status Polling (Direct Browser -> Heroku for BOTH Main Bot & Mini Bot; serverless proxy + auto-verify as fallback)
+  // Status Polling (Direct Browser -> Heroku for BOTH Main Bot & Mini Bot; serverless proxy as fallback)
   useEffect(() => {
     if (pairingCode && pairedNumber && !isConnected && countdown > 0) {
-      let tickCount = 0;
       pollTimerRef.current = setInterval(async () => {
-        tickCount++;
         try {
           let res: Response | null = null;
-          let polledNodeUrl = '';
           if (pairedEngine === 'mini') {
             const targetMiniNode = activeMiniNodeRef.current || MINI_CLUSTER_CONFIG.m1.url;
-            polledNodeUrl = targetMiniNode;
             const directUrl = `${targetMiniNode}/api/pair/status?number=${encodeURIComponent(pairedNumber)}`;
             res = await fetch(directUrl, { signal: AbortSignal.timeout(4000) }).catch(() => null);
             if (!res || !res.ok) {
@@ -420,7 +234,6 @@ export default function PairPage() {
             }
           } else {
             const targetNode = activeNodeRef.current || cluster.s1.url;
-            polledNodeUrl = targetNode;
             const directUrl = `${targetNode}/api/pair/status?number=${encodeURIComponent(pairedNumber)}`;
             res = await fetch(directUrl, { signal: AbortSignal.timeout(4000) }).catch(() => null);
             if (!res || !res.ok) {
@@ -433,26 +246,8 @@ export default function PairPage() {
               setIsConnected(true);
               const label = pairedEngine === 'mini' ? 'SIGMA MD Mini Bot' : 'MR SAQIB MD';
               addLog(`🎉 Connected! ${label} is online for +${pairedNumber}!`, 'success');
-              await verifyConnectedReferral(pairedNumber, pairedEngine, String(data.clusterNode || polledNodeUrl), true, false);
               if (pollTimerRef.current) clearInterval(pollTimerRef.current);
               return;
-            }
-          }
-
-          // Fallback server check every ~27s (tickCount % 6 === 0) using known node / DB pre-check (low Vercel CPU)
-          if (tickCount % 6 === 0) {
-            const vr = await verifyConnectedReferral(
-              pairedNumber,
-              pairedEngine,
-              polledNodeUrl,
-              true,
-              false
-            );
-            if (vr.verified) {
-              setIsConnected(true);
-              const label = pairedEngine === 'mini' ? 'SIGMA MD Mini Bot' : 'MR SAQIB MD';
-              addLog(`🎉 Connected! ${label} is online for +${pairedNumber}!`, 'success');
-              if (pollTimerRef.current) clearInterval(pollTimerRef.current);
             }
           }
         } catch (_) {}
@@ -464,61 +259,7 @@ export default function PairPage() {
     }
   }, [pairingCode, pairedNumber, pairedEngine, isConnected, countdown, cluster]);
 
-  // Mobile background-resume recovery: browsers pause setInterval while user opens WhatsApp.
-  // Immediately verify live cluster status (throttled to once per 12s) when user switches back to this tab.
-  useEffect(() => {
-    if (!pairedNumber || referralSynced) return;
-    const triggerResumeVerify = async () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      const now = Date.now();
-      if (now - lastResumeVerifyAtRef.current < 12000) return;
-      lastResumeVerifyAtRef.current = now;
-      const targetNode =
-        pairedEngine === 'mini'
-          ? activeMiniNodeRef.current || MINI_CLUSTER_CONFIG.m1.url
-          : activeNodeRef.current || cluster.s1.url;
-      const vr = await verifyConnectedReferral(pairedNumber, pairedEngine, targetNode, true, false);
-      if (vr.verified) {
-        setIsConnected(true);
-        setManualVerifyMsg(`✅ +1 Referral Counted for @${vr.referrer || activeRef}!`);
-      }
-    };
-    window.addEventListener('focus', triggerResumeVerify);
-    document.addEventListener('visibilitychange', triggerResumeVerify);
-    return () => {
-      window.removeEventListener('focus', triggerResumeVerify);
-      document.removeEventListener('visibilitychange', triggerResumeVerify);
-    };
-  }, [pairedNumber, pairedEngine, referralSynced, activeRef, cluster]);
-
-  const handleManualVerify = async () => {
-    if (!pairedNumber || manualVerifying) return;
-    setManualVerifying(true);
-    setManualVerifyMsg(null);
-    try {
-      const targetNode =
-        pairedEngine === 'mini'
-          ? activeMiniNodeRef.current || MINI_CLUSTER_CONFIG.m1.url
-          : activeNodeRef.current || cluster.s1.url;
-      const vr = await verifyConnectedReferral(pairedNumber, pairedEngine, targetNode, true, true);
-      if (vr.verified) {
-        setIsConnected(true);
-        setManualVerifyMsg(`✅ Verified! +1 Referral counted for @${vr.referrer || activeRef || 'referrer'}.`);
-      } else if (vr.reason === 'no_referral_attached') {
-        setManualVerifyMsg('ℹ️ Bot linked! No active referral username was attached to this browser session.');
-      } else if (vr.reason === 'self_referral_blocked') {
-        setManualVerifyMsg('⚠️ Self-referral blocked (same device/IP as link owner).');
-      } else if (vr.reason === 'not_connected_on_cluster') {
-        setManualVerifyMsg('⏳ Still waiting for WhatsApp link confirmation — make sure code is entered in WhatsApp Linked Devices, then tap again.');
-      } else {
-        setManualVerifyMsg(`ℹ️ Status: ${vr.reason || 'pending'}`);
-      }
-    } finally {
-      setManualVerifying(false);
-    }
-  };
-
-  // Ping Health & Latency for all 49 Cluster Nodes
+  // Ping Health & Latency for all 60 Cluster Nodes
   useEffect(() => {
     async function pingCluster() {
       const keys = Object.keys(cluster);
@@ -784,31 +525,6 @@ export default function PairPage() {
     setPairingCode(null);
     setCountdown(120);
     setIsConnected(false);
-    setReferralSynced(false);
-    syncedPairKeyRef.current = '';
-    pairTokenRef.current = '';
-
-    let cleanRef = activeRef;
-    if (!cleanRef && typeof window !== 'undefined') {
-      const q = new URLSearchParams(window.location.search);
-      const fromUrl = q.get('refq') || q.get('ref') || (window.location.search.match(/[?&]refq?\??=([a-zA-Z0-9_-]{3,24})/i)?.[1] ?? '');
-      const fromCookie = document.cookie.match(/(?:^|;\s*)sigma_ref=([^;]+)/)?.[1] || '';
-      cleanRef = (fromUrl || decodeURIComponent(fromCookie)).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
-    }
-    const activeRefParam = cleanRef.length >= 3 && cleanRef.length <= 24 ? `&refq=${encodeURIComponent(cleanRef)}` : '';
-
-    if (cleanRef.length >= 3 && cleanRef.length <= 24 && typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(
-          'saqib_pending_pair',
-          JSON.stringify({ phone: cleanInput, engine: botEngine, ref: cleanRef, ts: Date.now() })
-        );
-      } catch {}
-      // Auto-check in background in case this WhatsApp number is already live on any cluster node
-      verifyConnectedReferral(cleanInput, botEngine, '', true).then((vr) => {
-        if (vr.verified) setIsConnected(true);
-      });
-    }
 
     // =========================================================================
     // MINI BOT MODE -> Direct Browser-to-Heroku (same as Main Bot, ZERO Vercel Fluid Compute!)
@@ -816,9 +532,6 @@ export default function PairPage() {
     if (botEngine === 'mini') {
       const miniTarget = getTargetMiniNode();
       activeMiniNodeRef.current = miniTarget.url;
-      if (cleanRef.length >= 3 && cleanRef.length <= 24) {
-        void capturePrePairSnapshot(cleanInput, 'mini', cleanRef, miniTarget.url);
-      }
       addLog(`⚡ Dispatching direct Mini pairing request to ${miniTarget.name}...`, 'info');
 
       let finalMiniCode: string | null = null;
@@ -828,7 +541,7 @@ export default function PairPage() {
       let alreadyConnectedSynced = false;
 
       const tryDirectMiniNode = async (node: MiniClusterNode) => {
-        const directUrl = `${node.url}/api/pair?number=${encodeURIComponent(cleanInput)}&defaultBot=1&force=true${activeRefParam}`;
+        const directUrl = `${node.url}/api/pair?number=${encodeURIComponent(cleanInput)}&defaultBot=1&force=true`;
         const dRes = await fetch(directUrl, { signal: AbortSignal.timeout(10000) });
         const dData = await dRes.json().catch(() => null);
         const raw = dData?.pairingCode || dData?.code || dData?.rawCode || '';
@@ -843,11 +556,8 @@ export default function PairPage() {
           fatalValidationError = true;
           if (dRes.status === 409) {
             activeMiniNodeRef.current = node.url;
-            const vr = await verifyConnectedReferral(cleanInput, 'mini', node.url, true);
-            if (vr.verified) {
-              alreadyConnectedSynced = true;
-              setIsConnected(true);
-            }
+            alreadyConnectedSynced = true;
+            setIsConnected(true);
           }
           return false;
         }
@@ -880,7 +590,6 @@ export default function PairPage() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               number: cleanInput,
-              refCode: cleanRef.length >= 3 && cleanRef.length <= 24 ? cleanRef : '',
               force: true,
               node: miniTarget.url
             })
@@ -897,11 +606,8 @@ export default function PairPage() {
           } else if (data?.error) {
             miniErrMsg = String(data.error);
             if (data?.alreadyConnected || res.status === 409) {
-              const vr = await verifyConnectedReferral(cleanInput, 'mini', String(data?.clusterNode || miniTarget.url), true);
-              if (vr.verified) {
-                alreadyConnectedSynced = true;
-                setIsConnected(true);
-              }
+              alreadyConnectedSynced = true;
+              setIsConnected(true);
             }
           }
         } catch (err: any) {
@@ -918,14 +624,6 @@ export default function PairPage() {
         const formatted = clean.length === 8 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : finalMiniCode;
         setRawCode(clean);
         setPairingCode(formatted);
-        if (
-          cleanRef.length >= 3 &&
-          cleanRef.length <= 24 &&
-          activeMiniNodeRef.current &&
-          (!pairTokenRef.current || activeMiniNodeRef.current !== miniTarget.url)
-        ) {
-          void capturePrePairSnapshot(cleanInput, 'mini', cleanRef, activeMiniNodeRef.current);
-        }
         addLog(`🔑 [${resolvedMiniNodeLabel}] Pairing Code Generated: ${formatted}`, 'success');
         if (typeof window !== 'undefined') {
           window.requestAnimationFrame(() => {
@@ -941,9 +639,6 @@ export default function PairPage() {
 
     const target = getTargetNode();
     activeNodeRef.current = target.url;
-    if (cleanRef.length >= 3 && cleanRef.length <= 24) {
-      void capturePrePairSnapshot(cleanInput, 'main', cleanRef, target.url);
-    }
     addLog(`⚡ Dispatching pairing request to ${target.name}...`, 'info');
 
     let finalCode: string | null = null;
@@ -952,7 +647,7 @@ export default function PairPage() {
 
     try {
       const customParam = showCustomCode && customCode.trim() ? `&custom=${encodeURIComponent(customCode.trim().toUpperCase())}` : '';
-      const directUrl = `${target.url}/api/pair?number=${encodeURIComponent(cleanInput)}${customParam}${activeRefParam}`;
+      const directUrl = `${target.url}/api/pair?number=${encodeURIComponent(cleanInput)}${customParam}`;
       const res = await fetch(directUrl, { signal: AbortSignal.timeout(9000) });
       if (res.ok) {
         const data = await res.json();
@@ -963,7 +658,6 @@ export default function PairPage() {
           mainAlreadyConnected = true;
           setIsConnected(true);
           addLog(`🎉 Connected! MR SAQIB MD is already online for +${cleanInput}!`, 'success');
-          await verifyConnectedReferral(cleanInput, 'main', target.url, true);
         }
       }
     } catch (_) {
@@ -974,7 +668,7 @@ export default function PairPage() {
       addLog(`⚠️ ${target.short} busy, switching to ${backupNode.name}...`, 'info');
       try {
         const customParam = showCustomCode && customCode.trim() ? `&custom=${encodeURIComponent(customCode.trim().toUpperCase())}` : '';
-        const res = await fetch(`${backupNode.url}/api/pair?number=${encodeURIComponent(cleanInput)}${customParam}${activeRefParam}`, { signal: AbortSignal.timeout(9000) });
+        const res = await fetch(`${backupNode.url}/api/pair?number=${encodeURIComponent(cleanInput)}${customParam}`, { signal: AbortSignal.timeout(9000) });
         if (res.ok) {
           const data = await res.json();
           if (data.code || data.pairingCode) {
@@ -987,17 +681,16 @@ export default function PairPage() {
             activeNodeRef.current = backupNode.url;
             setIsConnected(true);
             addLog(`🎉 Connected! MR SAQIB MD is already online for +${cleanInput}!`, 'success');
-            await verifyConnectedReferral(cleanInput, 'main', backupNode.url, true);
           }
         }
       } catch (_) {}
     }
 
-    // Fallback: If both fail, route via Vercel edge proxy (preserving referral attribution!)
+    // Fallback: If both fail, route via Vercel edge proxy
     if (!finalCode && !mainAlreadyConnected) {
       try {
         const customParam = showCustomCode && customCode.trim() ? `&custom=${encodeURIComponent(customCode.trim().toUpperCase())}` : '';
-        const res = await fetch(apiUrl(`/api/bot-pair?number=${encodeURIComponent(cleanInput)}${customParam}${activeRefParam}`));
+        const res = await fetch(apiUrl(`/api/bot-pair?number=${encodeURIComponent(cleanInput)}${customParam}`));
         if (res.ok) {
           const data = await res.json();
           if (data.clusterNode) {
@@ -1010,7 +703,6 @@ export default function PairPage() {
             mainAlreadyConnected = true;
             setIsConnected(true);
             addLog(`🎉 Connected! MR SAQIB MD is already online for +${cleanInput}!`, 'success');
-            await verifyConnectedReferral(cleanInput, 'main', String(data.clusterNode || activeNodeRef.current || ''), true);
           }
         }
       } catch (err: any) {
@@ -1029,14 +721,6 @@ export default function PairPage() {
       const clean = finalCode.replace(/[^A-Za-z0-9]/g, '');
       const formatted = clean.length === 8 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : finalCode;
       setPairingCode(formatted);
-      if (
-        cleanRef.length >= 3 &&
-        cleanRef.length <= 24 &&
-        activeNodeRef.current &&
-        (!pairTokenRef.current || activeNodeRef.current !== target.url)
-      ) {
-        void capturePrePairSnapshot(cleanInput, 'main', cleanRef, activeNodeRef.current);
-      }
       addLog(`🔑 [${successfulNode.short}] Pairing Code Generated: ${formatted}`, 'success');
       if (typeof window !== 'undefined') {
         window.requestAnimationFrame(() => {
@@ -1053,13 +737,11 @@ export default function PairPage() {
     setQrLoading(true);
     setQrImage(null);
     setIsConnected(false);
-    setReferralSynced(false);
     const target = getTargetNode();
     addLog(`📷 Requesting QR code via ${target.name}...`, 'info');
 
     try {
-      const refQ = activeRef && activeRef.length >= 3 ? `?refq=${encodeURIComponent(activeRef)}` : '';
-      const res = await fetch(`${target.url}/api/qr/start${refQ}`, { signal: AbortSignal.timeout(8000) });
+      const res = await fetch(`${target.url}/api/qr/start`, { signal: AbortSignal.timeout(8000) });
       const data = await res.json();
       if (data && data.qr) {
         setQrImage(data.qr);
@@ -1085,7 +767,6 @@ export default function PairPage() {
                 setPairedEngine('main');
                 setIsConnected(true);
                 addLog(`🎉 QR Connected! MR SAQIB MD is online for +${connectedPhone}!`, 'success');
-                await verifyConnectedReferral(connectedPhone, 'main', target.url, true);
               }
             } catch {}
           }, 4000);
@@ -1189,27 +870,13 @@ export default function PairPage() {
 
           <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto justify-start sm:justify-end flex-wrap">
             <a
-              href={`/create${activeRef ? `?ref=${encodeURIComponent(activeRef)}` : ''}`}
+              href="/create"
               target="_blank"
               rel="noopener noreferrer"
               className="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold text-white bg-gradient-to-r from-emerald-600 via-teal-500 to-cyan-500 shadow-sm hover:opacity-95 flex items-center gap-1 sm:gap-1.5 transition active:scale-95"
             >
               <i className="fa-solid fa-robot text-[10px] sm:text-[11px]"></i>
               <span>Create Bot</span>
-            </a>
-            <a
-              href="/referral"
-              className="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 shadow-xs flex items-center gap-1 sm:gap-1.5 transition active:scale-95"
-            >
-              <i className="fa-solid fa-gift text-[10px] sm:text-[11px] text-amber-700"></i>
-              <span>Referral</span>
-            </a>
-            <a
-              href="/referral#leaderboard"
-              className="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold text-white bg-gradient-to-r from-blue-600 via-sky-500 to-teal-500 shadow-sm hover:opacity-95 flex items-center gap-1 sm:gap-1.5 transition active:scale-95"
-            >
-              <i className="fa-solid fa-trophy text-[10px] sm:text-[11px]"></i>
-              <span>Leaderboard</span>
             </a>
             <a
               href="https://www.mrsaqib.me"
@@ -1241,19 +908,13 @@ export default function PairPage() {
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               <span>Instant Bot Linker · 24/7 Active</span>
             </div>
-            {activeRef && (
-              <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold bg-sky-50 text-sky-800 border border-sky-200/90 shadow-2xs">
-                <i className="fa-solid fa-gift text-sky-600 text-[10px] sm:text-[11px]"></i>
-                <span>Referred by @{activeRef} · Connect par +1 Ref count</span>
-              </div>
-            )}
           </div>
 
           <h2 className="text-lg sm:text-3xl font-black text-slate-900 tracking-tight mb-0.5 sm:mb-1">
             Connect Your Free WhatsApp Bot
           </h2>
           <p className="text-[11px] sm:text-sm text-slate-600 max-w-lg mx-auto mb-2.5 sm:mb-4 leading-snug">
-            <span className="hidden sm:inline">24/7 free multi-device WhatsApp Bot online — Main (61 Nodes) ya Mini Bot (74 Nodes) select karein aur 8-digit pairing code se instant connect karein.</span>
+            <span className="hidden sm:inline">24/7 free multi-device WhatsApp Bot online — Main (60 Nodes) ya Mini Bot (20 Nodes) select karein aur 8-digit pairing code se instant connect karein.</span>
             <span className="sm:hidden">Free 24/7 Bot — Mode choose karein aur number daal kar code lein.</span>
           </p>
 
@@ -1549,22 +1210,6 @@ export default function PairPage() {
                     <span className="font-mono text-emerald-700 font-extrabold">{countdown}s</span>
                   </div>
 
-                  {activeRef && pairedNumber && !referralSynced && (
-                    <div className="mt-3 pt-3 border-t border-emerald-200/70 flex flex-col items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleManualVerify}
-                        disabled={manualVerifying}
-                        className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs shadow-sm transition active:scale-95 flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                      >
-                        <i className={`fa-solid ${manualVerifying ? 'fa-spinner fa-spin' : 'fa-shield-check'} text-xs`}></i>
-                        <span>{manualVerifying ? 'Checking Live Connection...' : `Already Linked on WhatsApp? Verify @${activeRef} Referral`}</span>
-                      </button>
-                      {manualVerifyMsg && (
-                        <p className="text-[11px] font-bold text-slate-700 max-w-md">{manualVerifyMsg}</p>
-                      )}
-                    </div>
-                  )}
                 </div>
               )}
 
@@ -1574,21 +1219,6 @@ export default function PairPage() {
                     <i className="fa-solid fa-circle-check text-emerald-600 text-sm"></i>
                     <span>🎉 WhatsApp Successfully Linked! Bot is now active 24/7.</span>
                   </span>
-                  {referralSynced && activeRef && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-black">
-                      +1 Referral Counted for @{activeRef}
-                    </span>
-                  )}
-                  {!referralSynced && activeRef && pairedNumber && (
-                    <button
-                      type="button"
-                      onClick={handleManualVerify}
-                      disabled={manualVerifying}
-                      className="px-3 py-1 rounded-full bg-amber-500 hover:bg-amber-600 text-slate-950 text-[10px] font-black cursor-pointer"
-                    >
-                      {manualVerifying ? 'Verifying...' : `Count @${activeRef} Referral`}
-                    </button>
-                  )}
                 </div>
               )}
 
@@ -1662,24 +1292,24 @@ export default function PairPage() {
         </section>
 
         {/* =================================================================== */}
-        {/* 2.5 GIVEAWAY LEADERBOARD & REFERRAL LINK GENERATOR CTA              */}
+        {/* 2.5 CREATE YOUR OWN BOT STUDIO CTA                                  */}
         {/* =================================================================== */}
         <section className="glass-slab p-4 sm:p-5 border border-sky-200/80 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-gradient-to-r from-white/90 via-sky-50/80 to-emerald-50/80">
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-amber-700 mb-0.5">
-              <i className="fa-solid fa-trophy"></i>
-              <span>LIVE REFERRAL GIVEAWAY · PKR 1,000 PRIZE POOL</span>
+            <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-700 mb-0.5">
+              <i className="fa-solid fa-robot"></i>
+              <span>FREE CUSTOM WHATSAPP BOT STUDIO</span>
             </div>
             <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-              Apna Free Referral Link Banayein &amp; Har Friend Connection Par +1 Point Jeetein
+              Apna Khud Ka Branded WhatsApp Mini Bot Site Banayein
             </h3>
             <p className="text-[11px] sm:text-xs text-slate-600 mt-0.5">
-              Zero signup required — apna username claim karein aur friends ko Mini ya Main Bot link karwayein.
+              Custom bot name, owner number, menu pic aur channel link ke saath 5 steps mein apna free 24/7 pairing portal launch karein.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full sm:w-auto">
             <a
-              href={`/create${activeRef ? `?ref=${encodeURIComponent(activeRef)}` : ''}`}
+              href="/create"
               target="_blank"
               rel="noopener noreferrer"
               className="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-500 to-cyan-500 hover:opacity-95 text-white font-black text-xs sm:text-sm shadow-md shadow-emerald-500/20 flex items-center justify-center gap-2 shrink-0 transition active:scale-95"
@@ -1687,14 +1317,6 @@ export default function PairPage() {
               <i className="fa-solid fa-robot text-xs"></i>
               <span>Create Your Own Bot</span>
               <i className="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
-            </a>
-            <a
-              href="/referral"
-              className="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:opacity-95 text-white font-black text-xs sm:text-sm shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 shrink-0 transition active:scale-95"
-            >
-              <i className="fa-solid fa-gift text-xs"></i>
-              <span>Open Referral Giveaway</span>
-              <i className="fa-solid fa-arrow-right text-[11px]"></i>
             </a>
           </div>
         </section>
@@ -1903,7 +1525,7 @@ export default function PairPage() {
                 onClick={() => {
                   setBotEngine('main');
                   setSelectedServerMode('auto');
-                  addLog('⚡ Smart Load-Balancer activated: Traffic distributed across all 49 Cloud Nodes (48 Heroku + 1 Railway)', 'info');
+                  addLog('⚡ Smart Load-Balancer activated: Traffic distributed across all 60 Main Cloud Nodes', 'info');
                 }}
                 className={`w-full mb-2.5 p-2.5 sm:p-3 rounded-xl text-left transition relative cursor-pointer shadow-md group ${
                   selectedServerMode === 'auto'
@@ -1926,7 +1548,7 @@ export default function PairPage() {
                 </div>
                 <div className="flex items-center justify-between text-xs text-slate-200">
                   <span className="font-bold text-white text-[11px] sm:text-xs">
-                    Dynamic Load-Balance &amp; Instant Failover (48 Heroku + 1 Railway)
+                    Dynamic Load-Balance &amp; Instant Failover (60 Cloud Nodes)
                   </span>
                   <span className="text-[10px] text-emerald-300 font-semibold hidden sm:inline">
                     ⚡ High Speed Routing
@@ -2513,10 +2135,6 @@ export default function PairPage() {
                 Sigma Mini
               </a>
               <span className="text-slate-300">|</span>
-              <a href="/referral" className="text-amber-700 hover:underline">
-                Join Refferal Giveaway
-              </a>
-              <span className="text-slate-300">|</span>
               <a href="https://www.mrsaqib.me/tools" target="_blank" rel="noopener noreferrer" className="text-sky-700 hover:underline">
                 Developer Tools OS
               </a>
@@ -2528,7 +2146,7 @@ export default function PairPage() {
             <a href="https://www.mrsaqib.me/" target="_blank" rel="noopener noreferrer" className="font-bold text-slate-900 underline hover:text-emerald-700">
               Muhammad Saqib (Mr Saqib / mrsaqib242)
             </a>
-            . Powered by <strong>49 Main Cluster nodes</strong> and <strong>74 Sigma Mini Cluster nodes</strong> on Baileys Multi-Device WebSockets, you can activate a working WhatsApp bot directly from your browser using an 8-digit Linked Devices pairing code or QR scan — no Termux commands, no VPS bills, and no keeping your phone permanently online.
+            . Powered by <strong>60 Main Cluster nodes</strong> and <strong>20 Sigma Mini Cluster nodes</strong> on Baileys Multi-Device WebSockets, you can activate a working WhatsApp bot directly from your browser using an 8-digit Linked Devices pairing code or QR scan — no Termux commands, no VPS bills, and no keeping your phone permanently online.
           </p>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-left">
@@ -2539,9 +2157,9 @@ export default function PairPage() {
               </p>
             </div>
             <div className="p-3 rounded-xl bg-white/80 border border-sky-100 shadow-2xs space-y-1">
-              <p className="text-[11px] font-extrabold text-sky-800">123 Cloud Nodes</p>
+              <p className="text-[11px] font-extrabold text-sky-800">80 Cloud Nodes</p>
               <p className="text-[11px] text-slate-600 leading-snug">
-                Auto-failover routing across 49 Main Bot &amp; 74 Mini Bot servers.
+                Auto-failover routing across 60 Main Bot &amp; 20 Mini Bot servers.
               </p>
             </div>
             <div className="p-3 rounded-xl bg-white/80 border border-amber-100 shadow-2xs space-y-1">
@@ -2564,7 +2182,7 @@ export default function PairPage() {
                 How do I connect a free 24/7 WhatsApp bot online?
               </h3>
               <p className="text-[11.5px] text-slate-600 leading-relaxed">
-                Pick Main Bot (61 Nodes) or Mini Bot (20 Nodes) above, enter your WhatsApp number with country code, click Get Code, then paste the 8-character code inside WhatsApp &rarr; Linked Devices &rarr; Link with phone number instead.
+                Pick Main Bot (60 Nodes) or Mini Bot (20 Nodes) above, enter your WhatsApp number with country code, click Get Code, then paste the 8-character code inside WhatsApp &rarr; Linked Devices &rarr; Link with phone number instead.
               </p>
             </article>
             <article className="p-3.5 rounded-xl bg-white/85 border border-slate-200/70 space-y-1">
@@ -2580,7 +2198,7 @@ export default function PairPage() {
                 What is the difference between Main Bot &amp; Sigma Mini Bot?
               </h3>
               <p className="text-[11.5px] text-slate-600 leading-relaxed">
-                Main Bot (61 nodes) offers the complete 700+ plugin suite including heavy media processing and advanced group moderation, while Sigma Mini Bot (74 nodes) specializes in ultra-fast response latency and custom bot creation.
+                Main Bot (60 nodes) offers the complete 700+ plugin suite including heavy media processing and advanced group moderation, while Sigma Mini Bot (20 nodes) specializes in ultra-fast response latency and custom bot creation.
               </p>
             </article>
             <article className="p-3.5 rounded-xl bg-white/85 border border-slate-200/70 space-y-1">

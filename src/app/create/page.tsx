@@ -25,7 +25,7 @@ export default function CreateBotPage() {
   const [channelLink, setChannelLink] = useState('');
   const [channelJid, setChannelJid] = useState('');
   const [channelName, setChannelName] = useState('');
-  const [quotaSettings, setQuotaSettings] = useState({ freeMaxBots: 1, proMaxBots: 8, proReferralsRequired: 15 });
+  const [quotaSettings, setQuotaSettings] = useState({ freeMaxBots: 1, proMaxBots: 8 });
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -71,8 +71,7 @@ export default function CreateBotPage() {
           if (d?.quotaSettings && active) {
             setQuotaSettings({
               freeMaxBots: Number(d.quotaSettings.freeMaxBots ?? 1),
-              proMaxBots: Number(d.quotaSettings.proMaxBots ?? 8),
-              proReferralsRequired: Number(d.quotaSettings.proReferralsRequired ?? 15)
+              proMaxBots: Number(d.quotaSettings.proMaxBots ?? 8)
             });
           }
         })
@@ -313,14 +312,13 @@ export default function CreateBotPage() {
               <div>
                 <h2 className="text-xl font-black text-[#141d30]">@{cleanUser} Live Ho Gaya!</h2>
                 <p className="text-xs sm:text-sm text-[#526582] mt-1">
-                  Free plan par aapko <strong>{quotaSettings.freeMaxBots} custom bot {quotaSettings.freeMaxBots === 1 ? 'slot' : 'slots'}</strong> mil {quotaSettings.freeMaxBots === 1 ? 'gaya hai' : 'gaye hain'} — <strong>{quotaSettings.proReferralsRequired} friends</strong> ko connect karwa ke <strong>{quotaSettings.proMaxBots} PRO bots</strong> unlock karein.
+                  Free plan par aapko <strong>{quotaSettings.freeMaxBots} custom bot {quotaSettings.freeMaxBots === 1 ? 'slot' : 'slots'}</strong> mil {quotaSettings.freeMaxBots === 1 ? 'gaya hai' : 'gaye hain'} — apna hosted pairing portal aur admin panel niche se manage karein.
                 </p>
               </div>
 
               <div className="space-y-2.5 text-left">
                 {[
                   { key: 'public', label: 'Your Bot Pair Site', url: `${origin}/${cleanUser}` },
-                  { key: 'ref', label: `Referral Link (${quotaSettings.proReferralsRequired} Refs = ${quotaSettings.proMaxBots} Bots)`, url: `https://mrsaqib.me/bot?ref=${cleanUser}` },
                   { key: 'admin', label: 'Manage / Edit Panel', url: `${origin}/admin${cleanUser}` }
                 ].map((item) => (
                   <div key={item.key} className="glass-subpanel rounded-2xl p-3 flex items-center justify-between gap-3">
@@ -462,11 +460,6 @@ export default function CreateBotPage() {
 
               {step === 1 && authMode === 'signup' && (
                 <form onSubmit={handleStep1} className="space-y-3.5">
-                  {refCode && (
-                    <div className="frosted-mint-card rounded-2xl px-3.5 py-2 text-xs font-bold text-[#0b8d70]">
-                      🎁 Referred by @{refCode} — Bot connect karne par referral count ho jayega
-                    </div>
-                  )}
                   <div>
                     <label className="block text-xs font-bold text-[#3d506b] mb-1.5">Username</label>
                     <div className="relative flex items-center">
@@ -504,9 +497,6 @@ export default function CreateBotPage() {
                       className="frosted-input w-full h-12 px-4 rounded-2xl text-sm font-medium placeholder:text-[#8ea0b8]"
                     />
                   </div>
-                  {refCode && (
-                    <p className="text-xs font-bold text-[#0b8d70] px-1">Referral attached: @{refCode}</p>
-                  )}
                   <button
                     type="submit"
                     disabled={loading}

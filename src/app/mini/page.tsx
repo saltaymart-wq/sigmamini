@@ -124,11 +124,9 @@ export default function HomePage() {
             <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3">
               <Users className="w-5 h-5" />
             </div>
-            <h3 className="font-extrabold text-[#141d30] text-base mb-1">{quotaSettings.freeMaxBots} Free -&gt; {quotaSettings.proMaxBots} PRO Bots</h3>
+            <h3 className="font-extrabold text-[#141d30] text-base mb-1">Free &amp; PRO Bot Slots</h3>
             <p className="text-xs text-[#475569] leading-relaxed">
-              Free accounts par {quotaSettings.freeMaxBots} bot slots milte hain. Apne{' '}
-              <code className="px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">?refq=username</code>{' '}
-              se {quotaSettings.proReferralsRequired} verified connected referrals par <strong>{quotaSettings.proMaxBots} PRO Bots</strong> unlock honge.
+              Free accounts par {quotaSettings.freeMaxBots} custom bot slots aur PRO plan par {quotaSettings.proMaxBots} bots tak host kar sakte hain.
             </p>
           </article>
 
@@ -136,9 +134,9 @@ export default function HomePage() {
             <div className="w-10 h-10 rounded-xl bg-violet-100 text-violet-600 flex items-center justify-center mb-3">
               <Shield className="w-5 h-5" />
             </div>
-            <h3 className="font-extrabold text-[#141d30] text-base mb-1">Verified Anti-Cheat Tracking</h3>
+            <h3 className="font-extrabold text-[#141d30] text-base mb-1">Live WhatsApp Cloud Uptime</h3>
             <p className="text-xs text-[#475569] leading-relaxed">
-              Referral sirf tab count hota hai jab naya number WhatsApp par connect (<code className="px-1 py-0.5 rounded bg-violet-50 text-violet-700 font-semibold">open</code>) ho jaye — Main Bot aur Mini Bot dono par valid.
+              Direct WhatsApp WebSocket (<code className="px-1 py-0.5 rounded bg-violet-50 text-violet-700 font-semibold">open</code>) session hosting with auto-reconnect across Main Bot &amp; Mini Bot clusters.
             </p>
           </article>
 

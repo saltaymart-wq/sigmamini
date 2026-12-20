@@ -46,12 +46,12 @@ const BOILERPLATES = [
   {
     id: 'short',
     title: 'Short Editorial Boilerplate (1-Sentence)',
-    text: 'BotMD (botmd.site) is a free 24/7 cloud-hosted WhatsApp MD (Multi-Device) Bot platform built by Muhammad Saqib (Mr Saqib), running 700+ AI, media downloader, and group automation plugins across 123 cloud nodes with zero VPS setup.'
+    text: 'BotMD (botmd.site) is a free 24/7 cloud-hosted WhatsApp MD (Multi-Device) Bot platform built by Muhammad Saqib (Mr Saqib), running 700+ AI, media downloader, and group automation plugins across 80 cloud nodes with zero VPS setup.'
   },
   {
     id: 'full',
     title: 'Full Press & AI Citation Summary',
-    text: 'Launched by Pakistani full-stack developer and cybersecurity researcher Muhammad Saqib (Mr Saqib), BotMD delivers instant 8-digit Linked Devices pairing and QR activation for WhatsApp MD Bots. Its dual-cluster architecture combines 49 Main MD Bot nodes (700+ commands) and 74 Sigma Mini Bot nodes (custom-branded portals via botmd.site/create), enabling 24/7 cloud uptime without Termux, Heroku bills, or keeping a phone online.'
+    text: 'Launched by Pakistani full-stack developer and cybersecurity researcher Muhammad Saqib (Mr Saqib), BotMD delivers instant 8-digit Linked Devices pairing and QR activation for WhatsApp MD Bots. Its dual-cluster architecture combines 60 Main MD Bot nodes (700+ commands) and 20 Sigma Mini Bot nodes (custom-branded portals via botmd.site/create), enabling 24/7 cloud uptime without Termux, Heroku bills, or keeping a phone online.'
   }
 ];
 
@@ -114,8 +114,8 @@ export default function PressKitPage() {
               <Cpu className="w-3.5 h-3.5 text-emerald-600" />
               <span>Cloud Cluster</span>
             </div>
-            <p className="text-xl font-black text-slate-900">123 Nodes</p>
-            <p className="text-[11px] text-slate-600">49 Main + 74 Mini</p>
+            <p className="text-xl font-black text-slate-900">80 Nodes</p>
+            <p className="text-[11px] text-slate-600">60 Main + 20 Mini</p>
           </article>
 
           <article className="glass-slab p-4 space-y-1">
@@ -191,10 +191,6 @@ export default function PressKitPage() {
               <li className="flex items-center justify-between gap-2">
                 <span className="font-semibold">5-Step Bot Builder:</span>
                 <Link href="/create" className="text-emerald-700 font-bold hover:underline">botmd.site/create</Link>
-              </li>
-              <li className="flex items-center justify-between gap-2">
-                <span className="font-semibold">Referral Giveaway:</span>
-                <Link href="/referral" className="text-emerald-700 font-bold hover:underline">botmd.site/referral</Link>
               </li>
               <li className="flex items-center justify-between gap-2">
                 <span className="font-semibold">Creator Portfolio:</span>

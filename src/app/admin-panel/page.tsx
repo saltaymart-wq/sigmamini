@@ -491,7 +491,7 @@ export default function CreatorAdminPage() {
             }`}
           >
             <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Bots &amp; Referrals</span>
+            <span className="truncate">Hosted Bots</span>
           </button>
           <button
             type="button"
@@ -510,43 +510,6 @@ export default function CreatorAdminPage() {
 
         {activeTab === 'overview' && (
           <>
-            <section className="frosted-mint-card rounded-[28px] p-5 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-sm sm:text-base font-extrabold text-[#141d30]">
-                    {isUnlimited
-                      ? `Unlimited PRO Access Active (Referrals: ${creator.verified_referrals_count})`
-                      : `Referral Progress (${creator.verified_referrals_count} / ${quotaSettings.proReferralsRequired})`}
-                  </h2>
-                  <p className="text-xs text-[#455a76]">
-                    {isUnlimited
-                      ? 'Master Admin ne aapke account par Unlimited Bot hosting enable kar di hai.'
-                      : `Apna referral link (mrsaqib.me/bot) share karein — ${quotaSettings.proReferralsRequired} verified bot connections par ${quotaSettings.proMaxBots} PRO bots unlock ho jate hain.`}
-                  </p>
-                </div>
-                <span className="text-base font-black text-[#0b8d70]">{isUnlimited ? '∞' : `${pct}%`}</span>
-              </div>
-              <div className="h-2.5 rounded-full bg-white/70 overflow-hidden border border-white/90">
-                <div className="h-full bg-gradient-to-r from-[#226bff] to-[#0ec89c] transition-all" style={{ width: `${pct}%` }} />
-              </div>
-              <div className="flex flex-wrap items-center gap-2 glass-subpanel rounded-2xl p-2.5">
-                <code className="flex-1 text-xs font-mono font-semibold text-[#141d30] truncate px-1">{refUrl}</code>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(refUrl).then(() => {
-                      setCopiedRef(true);
-                      setTimeout(() => setCopiedRef(false), 1800);
-                    }).catch(() => {});
-                  }}
-                  className="px-3.5 py-2 rounded-full frosted-seg-active font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  {copiedRef ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedRef ? 'Copied!' : 'Copy Link'}</span>
-                </button>
-              </div>
-            </section>
-
             {/* Quick Bot Settings Shortcut Banner */}
             <div className="frosted-ios-card rounded-[24px] p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -570,7 +533,7 @@ export default function CreatorAdminPage() {
               </button>
             </div>
 
-            <div className="grid lg:grid-cols-2 gap-4 sm:gap-5 items-start">
+            <div className="grid gap-4 sm:gap-5 items-start">
               <section className="frosted-ios-card rounded-[28px] p-5 sm:p-6">
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <h2 className="text-base font-extrabold text-[#141d30]">
@@ -618,24 +581,6 @@ export default function CreatorAdminPage() {
                             <Trash2 className="w-4 h-4" />
                           </button>
                         )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              <section className="frosted-ios-card rounded-[28px] p-5 sm:p-6">
-                <h2 className="text-base font-extrabold text-[#141d30] mb-3">Recent Referrals</h2>
-                {referrals.length === 0 ? (
-                  <p className="text-xs text-[#5c708e]">Abhi koi verified connected referral nahi mila.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {referrals.map((r) => (
-                      <div key={r.id} className="flex items-center justify-between text-xs border-b border-white/70 pb-2">
-                        <span className="font-mono font-semibold text-[#141d30]">{r.maskedPhone}</span>
-                        <span className="px-2.5 py-0.5 rounded-full frosted-mint-card text-[#0b8d70] uppercase font-bold text-[10px]">
-                          {r.botSource} connected
-                        </span>
                       </div>
                     ))}
                   </div>

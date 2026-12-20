@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'WhatsApp Bot Referral & Giveaway Leaderboard — BotMD',
-  description:
-    'Join the BotMD WhatsApp MD Bot referral giveaway. Share your link, track verified bot connections, and win prizes on the live leaderboard.',
-  alternates: { canonical: '/referral' }
+  title: 'WhatsApp MD Bot — BotMD',
+  robots: { index: false, follow: true },
+  alternates: { canonical: '/' }
 };
 
 export default function ReferralLayout({ children }: { children: React.ReactNode }) {

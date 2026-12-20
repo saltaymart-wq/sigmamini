@@ -210,7 +210,7 @@ export function PairWidget({
             <p className="text-xs text-[#526582]">
               {mode === 'tenant'
                 ? 'Link WhatsApp with 8-digit pairing code'
-                : 'Public Pool · Connected session counts +1 referral'}
+                : 'Public Pool · Free 24/7 WhatsApp Mini Bot'}
             </p>
           </div>
         </div>

@@ -46,8 +46,8 @@ interface PingResultItem {
 
 const PRESET_QUOTES = [
   {
-    label: 'Giveaway Invite',
-    text: 'Join Saqib Bot Official Channel Giveaway — zero signup needed! Claim your referral link: https://www.mrsaqib.me/referral'
+    label: 'Custom Bot Invite',
+    text: 'Apna khud ka branded WhatsApp Mini Bot banayein — zero setup! Launch now: https://www.botmd.site/create'
   },
   {
     label: 'Motivational',
@@ -55,7 +55,7 @@ const PRESET_QUOTES = [
   },
   {
     label: 'Saqib Bot Greeting',
-    text: 'Assalam-o-Alaikum! Your Saqib Bot session is live 24/7 at high speed. Pair free anytime at https://www.mrsaqib.me/bot'
+    text: 'Assalam-o-Alaikum! Your Saqib Bot session is live 24/7 at high speed. Pair free anytime at https://www.botmd.site'
   }
 ];
 
@@ -757,7 +757,7 @@ export default function GlobalPingConsole({ getAuthHeaders }: GlobalPingConsoleP
               maxLength={1000}
               value={customMessage}
               onChange={(e) => setCustomMessage(e.target.value)}
-              placeholder="Write any quote, giveaway invite, or custom message to attach inside the Ping Report card..."
+              placeholder="Write any quote, announcement, or custom message to attach inside the Ping Report card..."
               className="w-full p-3.5 rounded-2xl bg-white/95 border border-[#bfd4ea] text-xs font-semibold text-[#141d30] focus:outline-none focus:border-[#226bff]"
             />
             <p className="text-[11px] text-[#5c708e]">

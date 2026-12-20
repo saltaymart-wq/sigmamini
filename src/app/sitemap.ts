@@ -26,22 +26,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.9
     },
     {
-      url: `${SITE_URL}/referral`,
-      lastModified: now,
-      changeFrequency: 'daily',
-      priority: 0.85
-    },
-    {
       url: `${SITE_URL}/press`,
       lastModified: now,
       changeFrequency: 'weekly',
       priority: 0.85
-    },
-    {
-      url: `${SITE_URL}/giveaway`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.7
     }
   ];
 }

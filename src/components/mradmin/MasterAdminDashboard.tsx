@@ -288,7 +288,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Quota settings save failed');
       setActionMsg(
-        `Platform Quotas Updated: Free = ${freeMaxBotsInput} Bots, PRO = ${proMaxBotsInput} Bots, Referrals Required = ${proRefsRequiredInput}!`
+        `Platform Quotas Updated: Free = ${freeMaxBotsInput} Bots, PRO = ${proMaxBotsInput} Bots!`
       );
       fetchDashboard();
     } catch (err: unknown) {
@@ -506,12 +506,6 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
         </div>
 
         <div className="frosted-ios-card rounded-2xl p-4 text-center">
-          <CheckCircle2 className="w-5 h-5 text-[#226bff] mx-auto mb-1.5" />
-          <p className="text-2xl font-black text-[#226bff] tabular-nums">{stats.totalReferrals}</p>
-          <p className="text-[11px] font-semibold text-[#5c708e]">Total Referrals</p>
-        </div>
-
-        <div className="frosted-ios-card rounded-2xl p-4 text-center">
           <Sliders className="w-5 h-5 text-purple-600 mx-auto mb-1.5" />
           <p className="text-2xl font-black text-purple-700 tabular-nums">{stats.totalWorkers}</p>
           <p className="text-[11px] font-semibold text-[#5c708e]">Worker Nodes</p>
@@ -634,10 +628,10 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
             </div>
             <div>
               <h2 className="text-sm font-extrabold text-[#141d30]">
-                Plan Limits &amp; Referral Quota Control
+                Plan Limits Control
               </h2>
               <p className="text-xs text-[#5c708e]">
-                Set karein ke Free users kitne bots host karein (e.g. 2, 3, 6, 10), PRO par kitne bots hon aur PRO unlock ke liye kitne referrals chahiye.
+                Set karein ke Free aur PRO users kitne bots host karein (e.g. 2, 3, 6, 10).
               </p>
             </div>
           </div>
@@ -652,7 +646,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="glass-subpanel rounded-2xl p-3">
             <label className="block text-[11px] font-extrabold text-[#3d506b] mb-1">
               Free Plan Max Bots
@@ -680,22 +674,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
               onChange={(e) => setProMaxBotsInput(Math.max(1, Number(e.target.value || 1)))}
               className="frosted-input w-full h-10 px-3 rounded-xl font-mono text-sm font-black text-[#0b8d70]"
             />
-            <p className="text-[10px] text-[#5c708e] mt-1">PRO unlock hone par kitne bot slots milein</p>
-          </div>
-
-          <div className="glass-subpanel rounded-2xl p-3">
-            <label className="block text-[11px] font-extrabold text-[#3d506b] mb-1">
-              Referrals Required for PRO
-            </label>
-            <input
-              type="number"
-              min={1}
-              max={500}
-              value={proRefsRequiredInput}
-              onChange={(e) => setProRefsRequiredInput(Math.max(1, Number(e.target.value || 1)))}
-              className="frosted-input w-full h-10 px-3 rounded-xl font-mono text-sm font-black text-[#226bff]"
-            />
-            <p className="text-[10px] text-[#5c708e] mt-1">Kitne connected referrals par PRO unlock ho</p>
+            <p className="text-[10px] text-[#5c708e] mt-1">PRO plan par kitne bot slots milein</p>
           </div>
         </div>
 
@@ -810,7 +789,6 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
                 <th className="py-3 px-3.5">Creator / Bot</th>
                 <th className="py-3 px-3.5">Owner Contact</th>
                 <th className="py-3 px-3.5">Plan &amp; Slots</th>
-                <th className="py-3 px-3.5">Referrals</th>
                 <th className="py-3 px-3.5">Reg. IP</th>
                 <th className="py-3 px-3.5">Status</th>
                 <th className="py-3 px-3.5 text-right">Actions</th>
@@ -819,7 +797,7 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
             <tbody className="divide-y divide-white/60">
               {filteredCreators.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-xs text-[#5c708e]">
+                  <td colSpan={6} className="py-8 text-center text-xs text-[#5c708e]">
                     Koi creator record nahi mila.
                   </td>
                 </tr>
@@ -873,45 +851,6 @@ export default function MasterAdminDashboard({ masterKey, onLogout }: MasterAdmi
                           </span>
                         );
                       })()}
-                    </td>
-
-                    <td className="py-3 px-3.5">
-                      <div className="space-y-1">
-                        <span className="font-bold text-[#0b8d70] tabular-nums block">
-                          {c.verified_referrals_count} / {proRefsRequiredInput}
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleAdjustReferrals(c.id, 'deduct', 1)}
-                            className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-extrabold hover:bg-rose-200 cursor-pointer"
-                            title="Deduct 1 referral"
-                          >
-                            -1
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleAdjustReferrals(c.id, 'deduct', 5)}
-                            className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-extrabold hover:bg-rose-200 cursor-pointer"
-                            title="Deduct 5 referrals"
-                          >
-                            -5
-                          </button>
-                          {c.verified_referrals_count > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => handleAdjustReferrals(c.id, 'reset', 0)}
-                              className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[9px] font-extrabold hover:bg-slate-300 cursor-pointer inline-flex items-center gap-0.5"
-                              title="Reset referrals to 0"
-                            >
-                              <MinusCircle className="w-2.5 h-2.5" />0
-                            </button>
-                          )}
-                        </div>
-                        {c.referred_by && (
-                          <p className="text-[10px] text-[#5c708e]">ref: @{c.referred_by}</p>
-                        )}
-                      </div>
                     </td>
 
                     <td className="py-3 px-3.5 font-mono text-[11px] text-[#5c708e]">

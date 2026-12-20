@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     template: '%s | WhatsApp MD — BotMD'
   },
   description:
-    'WhatsApp MD (Multi-Device) Bot free 24/7 online — zero VPS or Termux. Pair your WhatsApp MD Bot across 123 cloud nodes with 700+ AI, media downloader & group commands via 8-digit pairing code or QR.',
+    'WhatsApp MD (Multi-Device) Bot free 24/7 online — zero VPS or Termux. Pair your WhatsApp MD Bot across 80 cloud nodes with 700+ AI, media downloader & group commands via 8-digit pairing code or QR.',
   keywords: [
     'whatsapp md',
     'whatsapp md bot',
@@ -61,7 +61,7 @@ export const metadata: Metadata = {
     siteName: 'WhatsApp MD · BotMD',
     title: 'WhatsApp MD — Free 24/7 WhatsApp MD Bot & Pairing Code | BotMD',
     description:
-      'Run a free 24/7 WhatsApp MD Bot online with 700+ AI, downloader & group moderation commands across 123 cloud nodes using an 8-digit pairing code.',
+      'Run a free 24/7 WhatsApp MD Bot online with 700+ AI, downloader & group moderation commands across 80 cloud nodes using an 8-digit pairing code.',
     images: [
       {
         url: PREVIEW_IMG,
@@ -75,7 +75,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'WhatsApp MD — Free 24/7 WhatsApp MD Bot & Pairing Code | BotMD',
     description:
-      'Pair a free 24/7 WhatsApp MD Bot online via 8-digit pairing code or QR — 49 Main + 74 Mini Cloud Nodes, zero VPS required.',
+      'Pair a free 24/7 WhatsApp MD Bot online via 8-digit pairing code or QR — 60 Main + 20 Mini Cloud Nodes, zero VPS required.',
     images: [PREVIEW_IMG]
   }
 };
@@ -136,7 +136,7 @@ const JSON_LD_GRAPH = {
         availability: 'https://schema.org/InStock'
       },
       description:
-        'Connect a free 24/7 WhatsApp Bot and Multi-Device MD Bot online across 49 Main Bot nodes and 74 Mini Bot cloud nodes using an 8-digit pairing code or QR scan with zero VPS or Termux setup.'
+        'Connect a free 24/7 WhatsApp Bot and Multi-Device MD Bot online across 60 Main Bot nodes and 20 Mini Bot cloud nodes using an 8-digit pairing code or QR scan with zero VPS or Termux setup.'
     },
     {
       '@type': 'HowTo',
@@ -146,7 +146,7 @@ const JSON_LD_GRAPH = {
           '@type': 'HowToStep',
           position: 1,
           name: 'Choose Main MD Bot or Mini Bot',
-          text: 'Select the 49-node Main WhatsApp MD Bot or 74-node Sigma Mini Bot cluster on botmd.site.'
+          text: 'Select the 60-node Main WhatsApp MD Bot or 20-node Sigma Mini Bot cluster on botmd.site.'
         },
         {
           '@type': 'HowToStep',
@@ -178,7 +178,7 @@ const JSON_LD_GRAPH = {
           name: 'Does the WhatsApp Bot stay online 24/7 without VPS or Termux?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Yes. BotMD hosts your WhatsApp MD Bot on a 123-node cloud cluster (49 Main + 74 Mini nodes), keeping it online 24/7 with zero VPS, Heroku, or Termux setup.'
+            text: 'Yes. BotMD hosts your WhatsApp MD Bot on an 80-node cloud cluster (60 Main + 20 Mini nodes), keeping it online 24/7 with zero VPS, Heroku, or Termux setup.'
           }
         },
         {
