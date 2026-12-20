@@ -279,11 +279,17 @@ export async function listAllWorkerNodes(): Promise<WorkerNodeRecord[]> {
     .order('active_sessions', { ascending: true })
     .limit(500);
 
-  const dbNodes = (Array.isArray(data) ? data : []) as WorkerNodeRecord[];
-  const knownUrls = new Set(dbNodes.map((n) => n.base_url.replace(/\/+$/, '')));
-
-  // Ensure env-configured workers are represented even before their first heartbeat
   const envUrls = getConfiguredEnvWorkerUrls();
+  const envSet = new Set(envUrls);
+  const legacySuspendedRe = /(sigmaminibot|sigmamd|sigmmd|sihmdmd|sigdmamd|saqibmd)/i;
+
+  const dbNodes = ((Array.isArray(data) ? data : []) as WorkerNodeRecord[]).filter((n) => {
+    const clean = String(n.base_url || '').trim().replace(/\/+$/, '');
+    if (!clean) return false;
+    if (legacySuspendedRe.test(clean) && !envSet.has(clean)) return false;
+    return true;
+  });
+  const knownUrls = new Set(dbNodes.map((n) => n.base_url.replace(/\/+$/, '')));
   envUrls.forEach((url, i) => {
     if (!knownUrls.has(url)) {
       dbNodes.push({
@@ -565,7 +571,7 @@ export async function reconcileCreatorBotInstances(
     }
   }
 
-  const fallbackWorkerUrl = getConfiguredEnvWorkerUrls()[0] || 'https://sigmaminibot-8fdafb0f00ef.herokuapp.com';
+  const fallbackWorkerUrl = getConfiguredEnvWorkerUrls()[0] || 'https://saqib-mini-1-3a919f476575.herokuapp.com';
   const groupedPhones = new Map<string, ReconciledBotRow[]>();
   for (const bot of bots) {
     const baseUrl = (bot.worker_node_id && workerBaseMap.get(bot.worker_node_id)) || fallbackWorkerUrl;
@@ -664,7 +670,7 @@ export async function disconnectCreatorBotsOnWorkers(creatorId: string): Promise
       }
     }
   }
-  const fallbackWorkerUrl = getConfiguredEnvWorkerUrls()[0] || 'https://sigmaminibot-8fdafb0f00ef.herokuapp.com';
+  const fallbackWorkerUrl = getConfiguredEnvWorkerUrls()[0] || 'https://saqib-mini-1-3a919f476575.herokuapp.com';
 
   await Promise.allSettled(
     bots.map((b) => {

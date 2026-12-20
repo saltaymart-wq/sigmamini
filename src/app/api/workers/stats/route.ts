@@ -2,8 +2,30 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getSupabaseAnonKey, getSupabaseUrl } from '@/lib/supabaseClients';
 
-const DEFAULT_MINI_WORKER_NODES =
-  'https://sigmaminibot-8fdafb0f00ef.herokuapp.com,https://sigmamd1-e9ba2ddb7952.herokuapp.com,https://sigmamd2-dac52d0ec315.herokuapp.com,https://sigmamd3-742ea8059ac5.herokuapp.com,https://sigmamd4-3210191dd5b7.herokuapp.com,https://sigmamd5-eeb628662210.herokuapp.com,https://sigmamd6-d1980316af94.herokuapp.com,https://sigmamd7-ac6c1ce80134.herokuapp.com,https://sigmamd8-5a26c622514b.herokuapp.com,https://saqibmd9-ce63fbf0652a.herokuapp.com,https://saqibmd10-576e7bfc2db7.herokuapp.com,https://sigmamd11-da6327734ba1.herokuapp.com,https://sihmdmd12-f8ea58cbb097.herokuapp.com,https://sigmamd13-2486f545961f.herokuapp.com,https://sigmmd14-8543a0648b86.herokuapp.com,https://saqibmd15-628cabe638c0.herokuapp.com,https://sigmamd16-c00d15ff8c04.herokuapp.com,https://sigmamd17-84dcd8aa20f4.herokuapp.com,https://sigmamd18-f07152e853b0.herokuapp.com,https://sigmamd19-d0a4e0873c5a.herokuapp.com,https://sigmamd20-a30563efa030.herokuapp.com,https://sigmamd21-1624ab74c49d.herokuapp.com,https://sigmamd22-06b51f5e22f3.herokuapp.com,https://sigmamd23-a0cf0f49bfe6.herokuapp.com,https://sigmamd24-df0e0cd41a90.herokuapp.com,https://sigmamd26-8fbba774768e.herokuapp.com,https://sigdmamd28-bfcf8eb47785.herokuapp.com,https://sigmamd29-342173701de1.herokuapp.com';
+const DEFAULT_MINI_WORKER_NODES = [
+  'https://saqib-mini-1-3a919f476575.herokuapp.com',
+  'https://saqib-mini-2-6449ffb53a04.herokuapp.com',
+  'https://saqib-mini-3-c540db8ae8f4.herokuapp.com',
+  'https://saqib-mini-4-0e8047646612.herokuapp.com',
+  'https://saqib-mini-5-84b97d038858.herokuapp.com',
+  'https://saqib-mini-6-930ca575b43a.herokuapp.com',
+  'https://saqib-mini-7-313ddcd8cf99.herokuapp.com',
+  'https://saqib-mini-8-75014adacb2a.herokuapp.com',
+  'https://saqib-mini-9-ef0692a2d78d.herokuapp.com',
+  'https://saqib-mini-10-1ea9f9e292e3.herokuapp.com',
+  'https://saqib-mini-11-6e3172329dff.herokuapp.com',
+  'https://saqib-mini-12-40af462c9eb4.herokuapp.com',
+  'https://saqib-mini-13-077bba38e565.herokuapp.com',
+  'https://saqib-mini-14-111844f3f29b.herokuapp.com',
+  'https://saqib-mini-15-ea36a368d247.herokuapp.com',
+  'https://saqib-mini-16-f351f27b05ef.herokuapp.com',
+  'https://saqib-mini-17-41bec4786ff6.herokuapp.com',
+  'https://saqib-mini-18-cb7f4d01d40c.herokuapp.com',
+  'https://saqib-mini-19-c4f4c85ab670.herokuapp.com',
+  'https://saqib-mini-20-e4326e6fba71.herokuapp.com'
+].join(',');
+
+const LEGACY_SUSPENDED_HOST_RE = /(sigmaminibot|sigmamd|sigmmd|sihmdmd|sigdmamd|saqibmd)/i;
 
 const DEFAULT_QUOTA = {
   freeMaxBots: 1,
@@ -50,12 +72,20 @@ export async function GET() {
       accepting_pairs: boolean;
     }>();
 
+    const explicitEnvSet = new Set(
+      String(process.env.MINI_WORKER_NODES || '')
+        .split(/[\s,]+/)
+        .map((u) => u.trim().replace(/\/+$/, ''))
+        .filter(Boolean)
+    );
+
     for (const n of Array.isArray(dbNodes) ? dbNodes : []) {
       const cleanUrl = String(n.base_url || '')
         .trim()
         .replace(/\/+$/, '')
         .replace(/^http:\/\/([^/]*\.herokuapp\.com)$/i, 'https://$1');
       if (!cleanUrl) continue;
+      if (LEGACY_SUSPENDED_HOST_RE.test(cleanUrl) && !explicitEnvSet.has(cleanUrl)) continue;
       const existing = dedupMap.get(cleanUrl);
       const nextActive = Number(n.active_sessions || 0);
       if (!existing || nextActive > existing.active_sessions) {
