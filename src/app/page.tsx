@@ -27,54 +27,66 @@ interface ClusterNode {
 }
 
 const CLUSTER_CONFIG: Record<string, ClusterNode> = {
-  s1: { id: 's1', name: 'Node 1 (Heroku-1)', short: 'Heroku-1', url: 'https://saqib-bot-v1-d3ecc6f0292e.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s2: { id: 's2', name: 'Node 2 (Heroku-2)', short: 'Heroku-2', url: 'https://saqib-bot-s2-1cceb03e9698.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s3: { id: 's3', name: 'Node 3 (Heroku-3)', short: 'Heroku-3', url: 'https://saqibbot3-bb2b46aa1cb4.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s4: { id: 's4', name: 'Node 4 (Heroku-4)', short: 'Heroku-4', url: 'https://saqibot4-1469f73b3d77.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s5: { id: 's5', name: 'Node 5 (Heroku-5)', short: 'Heroku-5', url: 'https://saqibbot5-5ffa090fe31f.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s6: { id: 's6', name: 'Node 6 (Heroku-6)', short: 'Heroku-6', url: 'https://saqibot6-061b6d17645d.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s7: { id: 's7', name: 'Node 7 (Heroku-7)', short: 'Heroku-7', url: 'https://saqibot7-b9d00e67a587.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s8: { id: 's8', name: 'Node 8 (Heroku-8)', short: 'Heroku-8', url: 'https://saqibbot8-f10fafc8b934.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s9: { id: 's9', name: 'Node 9 (Heroku-9)', short: 'Heroku-9', url: 'https://saqibbot9-bebb531508e3.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s10: { id: 's10', name: 'Node 10 (Heroku-10)', short: 'Heroku-10', url: 'https://saqibot10-d27e9f3ad01e.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s11: { id: 's11', name: 'Node 11 (Heroku-11)', short: 'Heroku-11', url: 'https://saqibbot11-815563078799.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s12: { id: 's12', name: 'Node 12 (Heroku-12)', short: 'Heroku-12', url: 'https://saqibbot12-2fb338ff529a.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s13: { id: 's13', name: 'Node 13 (Heroku-13)', short: 'Heroku-13', url: 'https://saqibot13-392b066b37a5.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s14: { id: 's14', name: 'Node 14 (Heroku-14)', short: 'Heroku-14', url: 'https://saqibbot14-d84e8d59500a.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s16: { id: 's16', name: 'Node 16 (Heroku-16)', short: 'Heroku-16', url: 'https://saqibbot16-b071c813d801.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s17: { id: 's17', name: 'Node 17 (Heroku-17)', short: 'Heroku-17', url: 'https://saqibot17-a471970ef223.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s18: { id: 's18', name: 'Node 18 (Heroku-18)', short: 'Heroku-18', url: 'https://saqibbot18-45854000f60b.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s19: { id: 's19', name: 'Node 19 (Heroku-19)', short: 'Heroku-19', url: 'https://saqibbot19-bb306a89a5f4.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s20: { id: 's20', name: 'Node 20 (Heroku-20)', short: 'Heroku-20', url: 'https://saqibbot20-317bb68e4db0.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s21: { id: 's21', name: 'Node 21 (Heroku-21)', short: 'Heroku-21', url: 'https://saqibbot21-ac7859f5f0fb.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s22: { id: 's22', name: 'Node 22 (Heroku-22)', short: 'Heroku-22', url: 'https://saqibbot22-9318c2de0250.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s23: { id: 's23', name: 'Node 23 (Heroku-23)', short: 'Heroku-23', url: 'https://saqibot23-1f4bec48d0f2.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s25: { id: 's25', name: 'Node 25 (Heroku-25)', short: 'Heroku-25', url: 'https://saqibbot25-46c4cf949a77.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s25b: { id: 's25b', name: 'Node 25B (Heroku-25B)', short: 'Heroku-25B', url: 'https://saqibot25-0974df36edd8.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s26: { id: 's26', name: 'Node 26 (Heroku-26)', short: 'Heroku-26', url: 'https://saqibot26-69a8011cc819.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s27: { id: 's27', name: 'Node 27 (Heroku-27)', short: 'Heroku-27', url: 'https://saqibot27-1c1d295781fa.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s28: { id: 's28', name: 'Node 28 (Heroku-28)', short: 'Heroku-28', url: 'https://saqibbot28-658e7de676c8.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s29: { id: 's29', name: 'Node 29 (Heroku-29)', short: 'Heroku-29', url: 'https://saqibot29-94eae3596692.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s30: { id: 's30', name: 'Node 30 (Heroku-30)', short: 'Heroku-30', url: 'https://saqibot30-e89854c3fef2.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s32: { id: 's32', name: 'Node 32 (Heroku-32)', short: 'Heroku-32', url: 'https://saqibot32-daa98fd51f65.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s33: { id: 's33', name: 'Node 33 (Heroku-33)', short: 'Heroku-33', url: 'https://saqibot33-454998cdc49b.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s34: { id: 's34', name: 'Node 34 (Heroku-34)', short: 'Heroku-34', url: 'https://saqibot34-88b9afd45ae5.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s35: { id: 's35', name: 'Node 35 (Heroku-35)', short: 'Heroku-35', url: 'https://saqibot35-b5a65594dc78.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s36: { id: 's36', name: 'Node 36 (Heroku-36)', short: 'Heroku-36', url: 'https://saqibot36-822da6a7cddd.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s37: { id: 's37', name: 'Node 37 (Heroku-37)', short: 'Heroku-37', url: 'https://saqibot37-46d3819a472c.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s38: { id: 's38', name: 'Node 38 (Heroku-38)', short: 'Heroku-38', url: 'https://saqibot38-520caade1fd3.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s39: { id: 's39', name: 'Node 39 (Heroku-39)', short: 'Heroku-39', url: 'https://saqibot39-6fa296b89e98.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s40: { id: 's40', name: 'Node 40 (Heroku-40)', short: 'Heroku-40', url: 'https://saqibot40-d19a79bf6170.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s41: { id: 's41', name: 'Node 41 (Heroku-41)', short: 'Heroku-41', url: 'https://saqibbot41-fd5991fd6038.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s42: { id: 's42', name: 'Node 42 (Heroku-42)', short: 'Heroku-42', url: 'https://saqibbot42-18e1d04afef3.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s43: { id: 's43', name: 'Node 43 (Heroku-43)', short: 'Heroku-43', url: 'https://saqibot43-4ac9ae252f6b.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s44: { id: 's44', name: 'Node 44 (Heroku-44)', short: 'Heroku-44', url: 'https://saqibobot44-6379b396e027.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s45: { id: 's45', name: 'Node 45 (Heroku-45)', short: 'Heroku-45', url: 'https://saqibot45-4fee2ad8369c.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s46: { id: 's46', name: 'Node 46 (Heroku-46)', short: 'Heroku-46', url: 'https://saqibbt46-3c399938d5a6.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s47: { id: 's47', name: 'Node 47 (Heroku-47)', short: 'Heroku-47', url: 'https://saqibot47-6f2e03e874fc.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s48: { id: 's48', name: 'Node 48 (Heroku-48)', short: 'Heroku-48', url: 'https://saqibot48-ac004fb8d44b.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s49: { id: 's49', name: 'Node 49 (Heroku-49)', short: 'Heroku-49', url: 'https://saqibot49-e792da7c6864.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
-  s50: { id: 's50', name: 'Node 50 (Heroku-50)', short: 'Heroku-50', url: 'https://saqibot50-d29d71852e9a.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s1: { id: 's1', name: 'Node 1 (Heroku-1)', short: 'Heroku-1', url: 'https://saqib-server-1-076e22a3c590.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s2: { id: 's2', name: 'Node 2 (Heroku-2)', short: 'Heroku-2', url: 'https://saqib-server-2-ba7c1c44b953.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s3: { id: 's3', name: 'Node 3 (Heroku-3)', short: 'Heroku-3', url: 'https://saqib-server-3-6be94add51c8.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s4: { id: 's4', name: 'Node 4 (Heroku-4)', short: 'Heroku-4', url: 'https://saqib-server-4-2069ebd9efe7.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s5: { id: 's5', name: 'Node 5 (Heroku-5)', short: 'Heroku-5', url: 'https://saqib-server-5-74e64d27b738.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s6: { id: 's6', name: 'Node 6 (Heroku-6)', short: 'Heroku-6', url: 'https://saqib-server-6-c681c6cf3155.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s7: { id: 's7', name: 'Node 7 (Heroku-7)', short: 'Heroku-7', url: 'https://saqib-server-7-38c5c030e868.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s8: { id: 's8', name: 'Node 8 (Heroku-8)', short: 'Heroku-8', url: 'https://saqib-server-8-67021ca4cc3b.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s9: { id: 's9', name: 'Node 9 (Heroku-9)', short: 'Heroku-9', url: 'https://saqib-server-9-a1e3c4804035.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s10: { id: 's10', name: 'Node 10 (Heroku-10)', short: 'Heroku-10', url: 'https://saqib-server-10-ebeae0491828.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s11: { id: 's11', name: 'Node 11 (Heroku-11)', short: 'Heroku-11', url: 'https://saqib-server-11-428da77dc774.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s12: { id: 's12', name: 'Node 12 (Heroku-12)', short: 'Heroku-12', url: 'https://saqib-server-12-00303297f90d.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s13: { id: 's13', name: 'Node 13 (Heroku-13)', short: 'Heroku-13', url: 'https://saqib-server-13-0798ba283923.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s14: { id: 's14', name: 'Node 14 (Heroku-14)', short: 'Heroku-14', url: 'https://saqib-server-14-7a2aafbd1fcd.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s15: { id: 's15', name: 'Node 15 (Heroku-15)', short: 'Heroku-15', url: 'https://saqib-server-15-85234f0d0793.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s16: { id: 's16', name: 'Node 16 (Heroku-16)', short: 'Heroku-16', url: 'https://saqib-server-16-5beb914bb143.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s17: { id: 's17', name: 'Node 17 (Heroku-17)', short: 'Heroku-17', url: 'https://saqib-server-17-be31946231ec.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s18: { id: 's18', name: 'Node 18 (Heroku-18)', short: 'Heroku-18', url: 'https://saqib-server-18-5c8f32ef102e.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s19: { id: 's19', name: 'Node 19 (Heroku-19)', short: 'Heroku-19', url: 'https://saqib-server-19-18e32993a928.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s20: { id: 's20', name: 'Node 20 (Heroku-20)', short: 'Heroku-20', url: 'https://saqib-server-20-51a4d128fadb.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s21: { id: 's21', name: 'Node 21 (Heroku-21)', short: 'Heroku-21', url: 'https://saqib-server-21-72dc25f40eb6.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s22: { id: 's22', name: 'Node 22 (Heroku-22)', short: 'Heroku-22', url: 'https://saqib-server-22-af007a70efd4.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s23: { id: 's23', name: 'Node 23 (Heroku-23)', short: 'Heroku-23', url: 'https://saqib-server-23-e5a47f8c76a4.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s24: { id: 's24', name: 'Node 24 (Heroku-24)', short: 'Heroku-24', url: 'https://saqib-server-24-d0648e0e711e.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s25: { id: 's25', name: 'Node 25 (Heroku-25)', short: 'Heroku-25', url: 'https://saqib-server-25-994b525913ea.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s26: { id: 's26', name: 'Node 26 (Heroku-26)', short: 'Heroku-26', url: 'https://saqib-server-26-0298d6fb9d92.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s27: { id: 's27', name: 'Node 27 (Heroku-27)', short: 'Heroku-27', url: 'https://saqib-server-27-acde16db7ea6.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s28: { id: 's28', name: 'Node 28 (Heroku-28)', short: 'Heroku-28', url: 'https://saqib-server-28-08d52bcc6b53.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s29: { id: 's29', name: 'Node 29 (Heroku-29)', short: 'Heroku-29', url: 'https://saqib-server-29-bdbe918ba16c.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s30: { id: 's30', name: 'Node 30 (Heroku-30)', short: 'Heroku-30', url: 'https://saqib-server-30-a8d16a8c7046.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s31: { id: 's31', name: 'Node 31 (Heroku-31)', short: 'Heroku-31', url: 'https://saqib-server-31-2cfc069343be.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s32: { id: 's32', name: 'Node 32 (Heroku-32)', short: 'Heroku-32', url: 'https://saqib-server-32-5ec4794e40eb.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s33: { id: 's33', name: 'Node 33 (Heroku-33)', short: 'Heroku-33', url: 'https://saqib-server-33-705630411009.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s34: { id: 's34', name: 'Node 34 (Heroku-34)', short: 'Heroku-34', url: 'https://saqib-server-34-d80ebb0df762.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s35: { id: 's35', name: 'Node 35 (Heroku-35)', short: 'Heroku-35', url: 'https://saqib-server-35-9e299fe54c66.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s36: { id: 's36', name: 'Node 36 (Heroku-36)', short: 'Heroku-36', url: 'https://saqib-server-36-d215b4ed2a16.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s37: { id: 's37', name: 'Node 37 (Heroku-37)', short: 'Heroku-37', url: 'https://saqib-server-37-42a417780c52.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s38: { id: 's38', name: 'Node 38 (Heroku-38)', short: 'Heroku-38', url: 'https://saqib-server-38-882405e78b53.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s39: { id: 's39', name: 'Node 39 (Heroku-39)', short: 'Heroku-39', url: 'https://saqib-server-39-4b0cf85b22d2.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s40: { id: 's40', name: 'Node 40 (Heroku-40)', short: 'Heroku-40', url: 'https://saqib-server-40-806a3c0f04c7.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s41: { id: 's41', name: 'Node 41 (Heroku-41)', short: 'Heroku-41', url: 'https://saqib-server-41-86cceb9f1960.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s42: { id: 's42', name: 'Node 42 (Heroku-42)', short: 'Heroku-42', url: 'https://saqib-server-42-ceb48199e846.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s43: { id: 's43', name: 'Node 43 (Heroku-43)', short: 'Heroku-43', url: 'https://saqib-server-43-03a75158d50f.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s44: { id: 's44', name: 'Node 44 (Heroku-44)', short: 'Heroku-44', url: 'https://saqib-server-44-247c9808fbc9.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s45: { id: 's45', name: 'Node 45 (Heroku-45)', short: 'Heroku-45', url: 'https://saqib-server-45-f089a8f09ab6.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s46: { id: 's46', name: 'Node 46 (Heroku-46)', short: 'Heroku-46', url: 'https://saqib-server-46-4c9193e68434.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s47: { id: 's47', name: 'Node 47 (Heroku-47)', short: 'Heroku-47', url: 'https://saqib-server-47-956e07b4de89.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s48: { id: 's48', name: 'Node 48 (Heroku-48)', short: 'Heroku-48', url: 'https://saqib-server-48-626e8043ca8c.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s49: { id: 's49', name: 'Node 49 (Heroku-49)', short: 'Heroku-49', url: 'https://saqib-server-49-e6e4cc9b4cb4.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s50: { id: 's50', name: 'Node 50 (Heroku-50)', short: 'Heroku-50', url: 'https://saqib-server-50-5bf3a7f03ccb.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s51: { id: 's51', name: 'Node 51 (Heroku-51)', short: 'Heroku-51', url: 'https://saqib-server-51-09303cac3611.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s52: { id: 's52', name: 'Node 52 (Heroku-52)', short: 'Heroku-52', url: 'https://saqib-server-52-275b2e44dc85.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s53: { id: 's53', name: 'Node 53 (Heroku-53)', short: 'Heroku-53', url: 'https://saqib-server-53-76f8d930663f.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s54: { id: 's54', name: 'Node 54 (Heroku-54)', short: 'Heroku-54', url: 'https://saqib-server-54-74039a639101.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s55: { id: 's55', name: 'Node 55 (Heroku-55)', short: 'Heroku-55', url: 'https://saqib-server-55-68474404513f.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s56: { id: 's56', name: 'Node 56 (Heroku-56)', short: 'Heroku-56', url: 'https://saqib-server-56-1ab55b46be9a.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s57: { id: 's57', name: 'Node 57 (Heroku-57)', short: 'Heroku-57', url: 'https://saqib-server-57-cdfe52234d8c.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s58: { id: 's58', name: 'Node 58 (Heroku-58)', short: 'Heroku-58', url: 'https://saqib-server-58-4be4ad3cb792.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s59: { id: 's59', name: 'Node 59 (Heroku-59)', short: 'Heroku-59', url: 'https://saqib-server-59-0154eb21c88c.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
+  s60: { id: 's60', name: 'Node 60 (Heroku-60)', short: 'Heroku-60', url: 'https://saqib-server-60-f67d0cffce0b.herokuapp.com', type: 'Heroku', online: true, active: 0, ping: null },
   railway: { id: 'railway', name: 'Railway (Hub)', short: 'Railway', url: 'https://web-production-08da5300.up.railway.app', type: 'Railway', online: true, active: 0, ping: null }
 };
 
@@ -130,7 +142,7 @@ export default function PairPage() {
   const [qrLoading, setQrLoading] = useState(false);
   const [qrImage, setQrImage] = useState<string | null>(null);
 
-  // Multi-Node Cluster State (Main Bot 49 Nodes + Mini Bot 28 Nodes)
+  // Multi-Node Cluster State (Main Bot 61 Nodes + Mini Bot 20 Nodes)
   const [cluster, setCluster] = useState<Record<string, ClusterNode>>(CLUSTER_CONFIG);
   const [selectedServerMode, setSelectedServerMode] = useState<string>('auto');
   const [showServersGrid, setShowServersGrid] = useState<boolean>(false);
@@ -1241,7 +1253,7 @@ export default function PairPage() {
             Connect Your Free WhatsApp Bot
           </h2>
           <p className="text-[11px] sm:text-sm text-slate-600 max-w-lg mx-auto mb-2.5 sm:mb-4 leading-snug">
-            <span className="hidden sm:inline">24/7 free multi-device WhatsApp Bot online — Main (49 Nodes) ya Mini Bot (74 Nodes) select karein aur 8-digit pairing code se instant connect karein.</span>
+            <span className="hidden sm:inline">24/7 free multi-device WhatsApp Bot online — Main (61 Nodes) ya Mini Bot (74 Nodes) select karein aur 8-digit pairing code se instant connect karein.</span>
             <span className="sm:hidden">Free 24/7 Bot — Mode choose karein aur number daal kar code lein.</span>
           </p>
 
@@ -1944,7 +1956,7 @@ export default function PairPage() {
                 </span>
               </button>
 
-              {/* Individual 49 Nodes Grid (Collapsed by default) */}
+              {/* Individual 61 Nodes Grid (Collapsed by default) */}
               {showServersGrid && (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2.5">
                 {Object.keys(cluster).map((key) => {
@@ -2552,7 +2564,7 @@ export default function PairPage() {
                 How do I connect a free 24/7 WhatsApp bot online?
               </h3>
               <p className="text-[11.5px] text-slate-600 leading-relaxed">
-                Pick Main Bot (49 Nodes) or Mini Bot (74 Nodes) above, enter your WhatsApp number with country code, click Get Code, then paste the 8-character code inside WhatsApp &rarr; Linked Devices &rarr; Link with phone number instead.
+                Pick Main Bot (61 Nodes) or Mini Bot (20 Nodes) above, enter your WhatsApp number with country code, click Get Code, then paste the 8-character code inside WhatsApp &rarr; Linked Devices &rarr; Link with phone number instead.
               </p>
             </article>
             <article className="p-3.5 rounded-xl bg-white/85 border border-slate-200/70 space-y-1">
@@ -2568,7 +2580,7 @@ export default function PairPage() {
                 What is the difference between Main Bot &amp; Sigma Mini Bot?
               </h3>
               <p className="text-[11.5px] text-slate-600 leading-relaxed">
-                Main Bot (49 nodes) offers the complete 700+ plugin suite including heavy media processing and advanced group moderation, while Sigma Mini Bot (74 nodes) specializes in ultra-fast response latency and custom bot creation.
+                Main Bot (61 nodes) offers the complete 700+ plugin suite including heavy media processing and advanced group moderation, while Sigma Mini Bot (74 nodes) specializes in ultra-fast response latency and custom bot creation.
               </p>
             </article>
             <article className="p-3.5 rounded-xl bg-white/85 border border-slate-200/70 space-y-1">

@@ -1,4 +1,4 @@
-export const DEFAULT_BACKEND_URL = 'https://sigmaminibot-8fdafb0f00ef.herokuapp.com';
+export const DEFAULT_BACKEND_URL = 'https://saqib-mini-1-3a919f476575.herokuapp.com';
 
 /**
  * Resolves the configured SIGMA MINI backend origin without trailing slashes.
