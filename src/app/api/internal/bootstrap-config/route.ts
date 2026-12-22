@@ -19,11 +19,20 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Unauthorized cluster secret' }, { status: 401 });
     }
 
+    const source = req.nextUrl.searchParams.get('source')?.trim() || '';
     const creatorId = req.nextUrl.searchParams.get('creatorId')?.trim() || '';
+    const mainMongoUri = (process.env.MAIN_MONGODB_URI || process.env.SAQIB_MAIN_MONGODB_URI || '').trim();
+    const mainApis: Record<string, string> = {};
+    if (process.env.MAIN_GROQ_API_KEY) mainApis.GROQ_API_KEY = process.env.MAIN_GROQ_API_KEY.trim();
+    if (process.env.MAIN_OPENAI_API_KEY) mainApis.OPENAI_API_KEY = process.env.MAIN_OPENAI_API_KEY.trim();
+    const mainPayload = source === 'main' && mainMongoUri
+      ? { mongoUri: mainMongoUri, apis: mainApis }
+      : {};
+
     const now = Date.now();
     if (!creatorId && cachedBootstrapControls && now - cachedBootstrapControls.ts < 60_000) {
       return NextResponse.json(
-        { success: true, platformControls: cachedBootstrapControls.data, cached: true },
+        { success: true, platformControls: cachedBootstrapControls.data, ...mainPayload, cached: true },
         { headers: { 'Cache-Control': 'no-store' } }
       );
     }
@@ -71,6 +80,7 @@ export async function GET(req: NextRequest) {
       {
         success: true,
         platformControls: filteredControls,
+        ...mainPayload,
         ...(creatorPayload ? { creator: creatorPayload } : {})
       },
       { headers: { 'Cache-Control': 'no-store' } }
