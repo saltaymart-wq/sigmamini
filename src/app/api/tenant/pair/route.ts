@@ -11,7 +11,8 @@ import {
   getEffectiveCreatorQuota,
   getPlatformQuotaConfig,
   reconcileCreatorBotInstances,
-  selectBestWorkerNode
+  selectCandidateWorkerNodes,
+  WorkerNodeRecord
 } from '@/lib/clusterScheduler';
 
 export const maxDuration = 25;
@@ -126,8 +127,8 @@ export async function POST(req: NextRequest) {
       .in('phone_number', lookupPhones)
       .maybeSingle();
 
-    const worker = await selectBestWorkerNode();
-    if (!worker) {
+    const candidates = await selectCandidateWorkerNodes(5);
+    if (!candidates.length) {
       return NextResponse.json({
         success: false,
         error: 'Abhi sabhi Mini Bot worker servers full ya offline hain, thori dair baad try karein.'
@@ -138,7 +139,7 @@ export async function POST(req: NextRequest) {
     if (creatorRecord && creatorRecord.channel_link && !creatorRecord.channel_jid) {
       try {
         const chRes = await fetch(
-          `${worker.base_url.replace(/\/+$/, '')}/api/resolve-channel?url=${encodeURIComponent(creatorRecord.channel_link)}`,
+          `${candidates[0].base_url.replace(/\/+$/, '')}/api/resolve-channel?url=${encodeURIComponent(creatorRecord.channel_link)}`,
           { signal: AbortSignal.timeout(8000), cache: 'no-store' }
         );
         const chData = await chRes.json().catch(() => null);
@@ -155,47 +156,75 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const pairRes = await fetchWithClusterSecretFallback(
-      `${worker.base_url.replace(/\/+$/, '')}/internal/pair-tenant`,
-      (clusterSecret) => ({
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-cluster-secret': clusterSecret
-        },
-        body: JSON.stringify({
-          secret: clusterSecret,
-          phone,
-          force: force || Boolean(existingPhoneRow),
-          creatorId: creatorRecord?.id || null,
-          pendingReferral: refCode || null,
-          tenantConfig: creatorRecord
-            ? {
-                creatorId: creatorRecord.id,
-                username: creatorRecord.username,
-                botName: creatorRecord.bot_name,
-                ownerName: creatorRecord.owner_name,
-                ownerNumber: decryptPhone(creatorRecord.owner_number),
-                menuPicUrl: creatorRecord.menu_pic_url,
-                channelLink: creatorRecord.channel_link,
-                channelJid: creatorRecord.channel_jid,
-                channelName: creatorRecord.bot_name
-              }
-            : null
-        }),
-        signal: AbortSignal.timeout(24000)
-      })
-    );
+    let selectedWorker: WorkerNodeRecord | null = null;
+    let pairData: { pairingCode?: string; error?: string; workerId?: string } = {};
+    let lastStatus = 503;
+    let lastError = 'Worker server pairing code generate nahi kar saka.';
 
-    const pairData = await pairRes.json().catch(() => ({}));
-    if (!pairRes.ok || !pairData?.pairingCode) {
-      const isConflict = pairRes.status === 409;
+    for (const candidate of candidates) {
+      try {
+        const pairRes = await fetchWithClusterSecretFallback(
+          `${candidate.base_url.replace(/\/+$/, '')}/internal/pair-tenant`,
+          (clusterSecret) => ({
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-cluster-secret': clusterSecret
+            },
+            body: JSON.stringify({
+              secret: clusterSecret,
+              phone,
+              force: force || Boolean(existingPhoneRow),
+              creatorId: creatorRecord?.id || null,
+              pendingReferral: refCode || null,
+              tenantConfig: creatorRecord
+                ? {
+                    creatorId: creatorRecord.id,
+                    username: creatorRecord.username,
+                    botName: creatorRecord.bot_name,
+                    ownerName: creatorRecord.owner_name,
+                    ownerNumber: decryptPhone(creatorRecord.owner_number),
+                    menuPicUrl: creatorRecord.menu_pic_url,
+                    channelLink: creatorRecord.channel_link,
+                    channelJid: creatorRecord.channel_jid,
+                    channelName: creatorRecord.bot_name
+                  }
+                : null
+            }),
+            signal: AbortSignal.timeout(18000)
+          })
+        );
+
+        const bodyJson = await pairRes.json().catch(() => ({}));
+        if (pairRes.status === 409) {
+          return NextResponse.json({
+            success: false,
+            alreadyConnected: true,
+            error: bodyJson?.error || `Number +${phone} already connected.`
+          }, { status: 409 });
+        }
+        if (pairRes.ok && bodyJson?.pairingCode) {
+          selectedWorker = candidate;
+          pairData = bodyJson;
+          break;
+        }
+        lastStatus = pairRes.status >= 400 ? pairRes.status : 502;
+        lastError = bodyJson?.error || lastError;
+      } catch (wErr: unknown) {
+        lastStatus = 502;
+        lastError = wErr instanceof Error ? wErr.message : lastError;
+      }
+    }
+
+    if (!selectedWorker || !pairData?.pairingCode) {
       return NextResponse.json({
         success: false,
-        alreadyConnected: isConflict,
-        error: pairData?.error || 'Worker server pairing code generate nahi kar saka.'
-      }, { status: pairRes.status >= 400 ? pairRes.status : 502 });
+        alreadyConnected: false,
+        error: lastError
+      }, { status: lastStatus });
     }
+
+    const worker = selectedWorker;
 
     // Remove legacy plaintext duplicate if migrating an old phone row to PBKDF2 ciphertext
     if (existingPhoneRow?.id && existingPhoneRow.phone_number !== encPhone) {

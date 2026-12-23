@@ -35,10 +35,12 @@ const DEFAULT_QUOTA = {
 
 function getFallbackEnvUrls(): string[] {
   const raw = process.env.MINI_WORKER_NODES || DEFAULT_MINI_WORKER_NODES;
-  return raw
+  const parsed = raw
     .split(/[\s,]+/)
     .map((u) => u.trim().replace(/\/+$/, ''))
-    .filter((u) => /^https?:\/\//i.test(u));
+    .filter((u) => /^https?:\/\//i.test(u) && !LEGACY_SUSPENDED_HOST_RE.test(u));
+  if (parsed.length > 0) return parsed;
+  return DEFAULT_MINI_WORKER_NODES.split(/[\s,]+/).filter(Boolean);
 }
 
 export async function GET() {
@@ -72,20 +74,13 @@ export async function GET() {
       accepting_pairs: boolean;
     }>();
 
-    const explicitEnvSet = new Set(
-      String(process.env.MINI_WORKER_NODES || '')
-        .split(/[\s,]+/)
-        .map((u) => u.trim().replace(/\/+$/, ''))
-        .filter(Boolean)
-    );
-
     for (const n of Array.isArray(dbNodes) ? dbNodes : []) {
       const cleanUrl = String(n.base_url || '')
         .trim()
         .replace(/\/+$/, '')
         .replace(/^http:\/\/([^/]*\.herokuapp\.com)$/i, 'https://$1');
       if (!cleanUrl) continue;
-      if (LEGACY_SUSPENDED_HOST_RE.test(cleanUrl) && !explicitEnvSet.has(cleanUrl)) continue;
+      if (LEGACY_SUSPENDED_HOST_RE.test(cleanUrl)) continue;
       const existing = dedupMap.get(cleanUrl);
       const nextActive = Number(n.active_sessions || 0);
       if (!existing || nextActive > existing.active_sessions) {

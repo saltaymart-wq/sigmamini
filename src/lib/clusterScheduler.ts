@@ -39,16 +39,22 @@ const DEFAULT_MINI_WORKER_URLS = [
   'https://saqib-mini-20-e4326e6fba71.herokuapp.com'
 ];
 
-function mergeEnvAndDefaultUrls(envValue: string | undefined, defaults: string[]): string[] {
+export const LEGACY_SUSPENDED_HOST_RE = /(sigmaminibot|sigmamd|sigmmd|sihmdmd|sigdmamd|saqibmd)/i;
+
+function mergeEnvAndDefaultUrls(
+  envValue: string | undefined,
+  defaults: string[],
+  excludeRe?: RegExp
+): string[] {
   const envUrls = String(envValue || '')
     .split(/[\s,]+/)
     .map((u) => u.trim().replace(/\/+$/, ''))
-    .filter((u) => isSafeHttpUrl(u));
+    .filter((u) => isSafeHttpUrl(u) && !(excludeRe && excludeRe.test(u)));
   const seen = new Set<string>();
   const out: string[] = [];
   for (const u of [...envUrls, ...defaults]) {
     const clean = u.trim().replace(/\/+$/, '');
-    if (clean && isSafeHttpUrl(clean) && !seen.has(clean)) {
+    if (clean && isSafeHttpUrl(clean) && !(excludeRe && excludeRe.test(clean)) && !seen.has(clean)) {
       seen.add(clean);
       out.push(clean);
     }
@@ -57,7 +63,11 @@ function mergeEnvAndDefaultUrls(envValue: string | undefined, defaults: string[]
 }
 
 export function getConfiguredEnvWorkerUrls(): string[] {
-  return mergeEnvAndDefaultUrls(process.env.MINI_WORKER_NODES, DEFAULT_MINI_WORKER_URLS);
+  return mergeEnvAndDefaultUrls(
+    process.env.MINI_WORKER_NODES,
+    DEFAULT_MINI_WORKER_URLS,
+    LEGACY_SUSPENDED_HOST_RE
+  );
 }
 
 export function getConfiguredMainNodes(): string[] {
@@ -183,20 +193,27 @@ export async function syncAndWakeWorkerNodes(
 
   const existingIdByUrl = new Map<string, string>();
   const existingUrlById = new Map<string, string>();
+  const legacyIdsToDelete: string[] = [];
   const urlSet = new Set<string>();
 
   for (const r of existingRows || []) {
     const cleanUrl = String(r.base_url || '').trim().replace(/\/+$/, '');
-    if (cleanUrl) {
-      existingIdByUrl.set(cleanUrl, String(r.id));
-      existingUrlById.set(String(r.id), cleanUrl);
-      if (!options.onlyPassedUrls && isSafeHttpUrl(cleanUrl)) urlSet.add(cleanUrl);
+    if (!cleanUrl) continue;
+    if (LEGACY_SUSPENDED_HOST_RE.test(cleanUrl)) {
+      legacyIdsToDelete.push(String(r.id));
+      continue;
     }
+    existingIdByUrl.set(cleanUrl, String(r.id));
+    existingUrlById.set(String(r.id), cleanUrl);
+    if (!options.onlyPassedUrls && isSafeHttpUrl(cleanUrl)) urlSet.add(cleanUrl);
+  }
+  if (legacyIdsToDelete.length > 0 && !options.onlyPassedUrls) {
+    try { await admin.from('worker_nodes').delete().in('id', legacyIdsToDelete); } catch {}
   }
   const sourceUrls = options.onlyPassedUrls ? extraUrls : [...getConfiguredEnvWorkerUrls(), ...extraUrls];
   for (const u of sourceUrls) {
     const clean = String(u || '').trim().replace(/\/+$/, '');
-    if (isSafeHttpUrl(clean)) urlSet.add(clean);
+    if (isSafeHttpUrl(clean) && !LEGACY_SUSPENDED_HOST_RE.test(clean)) urlSet.add(clean);
   }
 
   const allUrls = Array.from(urlSet);
@@ -280,20 +297,18 @@ export async function listAllWorkerNodes(): Promise<WorkerNodeRecord[]> {
     .limit(500);
 
   const envUrls = getConfiguredEnvWorkerUrls();
-  const envSet = new Set(envUrls);
-  const legacySuspendedRe = /(sigmaminibot|sigmamd|sigmmd|sihmdmd|sigdmamd|saqibmd)/i;
 
   const dbNodes = ((Array.isArray(data) ? data : []) as WorkerNodeRecord[]).filter((n) => {
     const clean = String(n.base_url || '').trim().replace(/\/+$/, '');
     if (!clean) return false;
-    if (legacySuspendedRe.test(clean) && !envSet.has(clean)) return false;
+    if (LEGACY_SUSPENDED_HOST_RE.test(clean)) return false;
     return true;
   });
   const knownUrls = new Set(dbNodes.map((n) => n.base_url.replace(/\/+$/, '')));
   envUrls.forEach((url, i) => {
     if (!knownUrls.has(url)) {
       dbNodes.push({
-        id: `env-mini-${i + 1}`,
+        id: deriveUniqueWorkerIdForUrl(url) || `env-mini-${i + 1}`,
         base_url: url,
         max_sessions: 40,
         active_sessions: 0,
@@ -307,12 +322,10 @@ export async function listAllWorkerNodes(): Promise<WorkerNodeRecord[]> {
   return dbNodes;
 }
 
-export async function selectBestWorkerNode(): Promise<WorkerNodeRecord | null> {
+export async function selectCandidateWorkerNodes(limit = 5): Promise<WorkerNodeRecord[]> {
   const nodes = await listAllWorkerNodes();
-  if (!nodes.length) return null;
+  if (!nodes.length) return [];
 
-  // Prefer nodes with a fresh heartbeat (< 15m), accepting_pairs=true, low RAM, and lowest active sessions
-  // so dead/stale active_sessions=0 rows never starve live servers #9..#100.
   const nowMs = Date.now();
   const FRESH_MS = 25 * 60 * 1000;
   const sorted = [...nodes].sort((a, b) => {
@@ -323,28 +336,20 @@ export async function selectBestWorkerNode(): Promise<WorkerNodeRecord | null> {
     const aReady = aFresh && a.accepting_pairs !== false && a.active_sessions < a.max_sessions && a.ram_mb < RAM_SOFT_LIMIT_MB;
     const bReady = bFresh && b.accepting_pairs !== false && b.active_sessions < b.max_sessions && b.ram_mb < RAM_SOFT_LIMIT_MB;
     if (aReady !== bReady) return aReady ? -1 : 1;
+    const aAccept = a.accepting_pairs !== false && a.active_sessions < a.max_sessions;
+    const bAccept = b.accepting_pairs !== false && b.active_sessions < b.max_sessions;
+    if (aAccept !== bAccept) return aAccept ? -1 : 1;
     if (aFresh !== bFresh) return aFresh ? -1 : 1;
     return (a.active_sessions - b.active_sessions) || (a.ram_mb - b.ram_mb);
   });
 
-  // Live probe only top 2 candidates with short 1.6s timeout to keep Vercel Fluid Active CPU near zero
-  const freshReady = sorted.filter((n) => {
-    const hb = n.last_heartbeat_at ? new Date(n.last_heartbeat_at).getTime() : 0;
-    return hb > 0 && nowMs - hb <= FRESH_MS && n.accepting_pairs !== false;
-  });
-  const unseededEnv = freshReady.length < 2
-    ? sorted.filter((n) => n.id.startsWith('env-') && !n.last_heartbeat_at).slice(0, 1)
-    : [];
-  const probeSet = new Map<string, WorkerNodeRecord>();
-  for (const n of [...sorted.slice(0, 2), ...unseededEnv]) {
-    probeSet.set(n.base_url, n);
-  }
-  const probeTargets = Array.from(probeSet.values()).slice(0, 2);
+  // Probe up to 20 worker nodes in parallel so full mini-1/mini-2 nodes never mask open mini-3..mini-20 workers
+  const probeTargets = sorted.slice(0, 20);
   const probed = await Promise.all(
     probeTargets.map(async (node) => {
       try {
         const res = await fetch(`${node.base_url.replace(/\/+$/, '')}/health`, {
-          signal: AbortSignal.timeout(1600),
+          signal: AbortSignal.timeout(2200),
           cache: 'no-store'
         });
         if (!res.ok) return null;
@@ -357,6 +362,7 @@ export async function selectBestWorkerNode(): Promise<WorkerNodeRecord | null> {
         const accepting = d.acceptingPairs !== undefined ? Boolean(d.acceptingPairs) : (active < max && ram < RAM_SOFT_LIMIT_MB);
         return {
           ...node,
+          id: deriveUniqueWorkerIdForUrl(node.base_url, d.workerId) || node.id,
           active_sessions: active,
           max_sessions: max,
           ram_mb: ram,
@@ -368,20 +374,31 @@ export async function selectBestWorkerNode(): Promise<WorkerNodeRecord | null> {
     })
   );
 
-  const healthy = probed.filter((n): n is WorkerNodeRecord => Boolean(n && n.accepting_pairs && n.active_sessions < n.max_sessions && n.ram_mb < RAM_SOFT_LIMIT_MB));
-  if (healthy.length > 0) {
-    healthy.sort((a, b) => (a.active_sessions - b.active_sessions) || (a.ram_mb - b.ram_mb));
-    return healthy[0];
+  const healthy = probed
+    .filter((n): n is WorkerNodeRecord => Boolean(n && n.accepting_pairs && n.active_sessions < n.max_sessions && n.ram_mb < RAM_SOFT_LIMIT_MB))
+    .sort((a, b) => (a.active_sessions - b.active_sessions) || (a.ram_mb - b.ram_mb));
+
+  const warm = probed
+    .filter((n): n is WorkerNodeRecord => Boolean(n && n.active_sessions < n.max_sessions))
+    .sort((a, b) => (a.active_sessions - b.active_sessions) || (a.ram_mb - b.ram_mb));
+
+  const out: WorkerNodeRecord[] = [];
+  const seen = new Set<string>();
+  for (const n of [...healthy, ...warm]) {
+    if (!seen.has(n.base_url)) {
+      seen.add(n.base_url);
+      out.push(n);
+      if (out.length >= limit) break;
+    }
   }
 
-  // Fallback: any online node under max_sessions even if slightly warm
-  const anyOnline = probed.filter((n): n is WorkerNodeRecord => Boolean(n && n.active_sessions < n.max_sessions));
-  if (anyOnline.length > 0) {
-    anyOnline.sort((a, b) => (a.active_sessions - b.active_sessions) || (a.ram_mb - b.ram_mb));
-    return anyOnline[0];
-  }
+  if (out.length > 0) return out;
+  return sorted.filter((n) => n.accepting_pairs !== false && n.active_sessions < n.max_sessions).slice(0, limit);
+}
 
-  return sorted[0] || nodes[0] || null;
+export async function selectBestWorkerNode(): Promise<WorkerNodeRecord | null> {
+  const candidates = await selectCandidateWorkerNodes(1);
+  return candidates[0] || null;
 }
 
 export async function notifyWorkersRefreshTenant(

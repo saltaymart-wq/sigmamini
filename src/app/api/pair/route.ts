@@ -3,7 +3,7 @@ import {
   getBackendBaseUrl,
   normalizePhoneDigits,
 } from '../../../lib/serverBackend';
-import { listAllWorkerNodes, selectBestWorkerNode } from '@/lib/clusterScheduler';
+import { selectCandidateWorkerNodes } from '@/lib/clusterScheduler';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 25;
@@ -55,20 +55,13 @@ export async function GET(request: NextRequest) {
   };
 
   try {
-    const bestWorker = await selectBestWorkerNode();
-    if (bestWorker?.base_url) pushCandidate(bestWorker.base_url);
+    const selected = await selectCandidateWorkerNodes(5);
+    for (const w of selected) {
+      pushCandidate(w.base_url);
+    }
   } catch {
     // Graceful fallback
   }
-  try {
-    const allWorkers = await listAllWorkerNodes();
-    for (const w of allWorkers) {
-      if (w.accepting_pairs && w.active_sessions < w.max_sessions) {
-        pushCandidate(w.base_url);
-      }
-      if (candidates.length >= 4) break;
-    }
-  } catch {}
   pushCandidate(getBackendBaseUrl());
 
   const query = `/pair?number=${encodeURIComponent(cleanNumber)}${force ? '&force=true' : ''}${cleanRef ? `&refq=${encodeURIComponent(cleanRef)}` : ''}`;

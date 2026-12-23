@@ -1,4 +1,5 @@
-export const DEFAULT_BACKEND_URL = 'https://saqib-mini-1-3a919f476575.herokuapp.com';
+export const DEFAULT_BACKEND_URL = 'https://saqib-mini-3-c540db8ae8f4.herokuapp.com';
+const LEGACY_BACKEND_RE = /(sigmaminibot|sigmamd|sigmmd|sihmdmd|sigdmamd|saqibmd)/i;
 
 /**
  * Resolves the configured SIGMA MINI backend origin without trailing slashes.
@@ -12,7 +13,7 @@ export function getBackendBaseUrl(): string {
 
   try {
     const parsed = new URL(raw.trim());
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || LEGACY_BACKEND_RE.test(parsed.host)) {
       return DEFAULT_BACKEND_URL;
     }
     return parsed.origin;
