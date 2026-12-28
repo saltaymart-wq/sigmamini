@@ -274,11 +274,14 @@ export default function CreateBotPage() {
       <div className="space-y-4">
         <div className="text-center space-y-2">
           <span className="inline-flex items-center px-3 py-1 rounded-full frosted-mint-card text-[11px] font-extrabold uppercase tracking-wider text-[#0b8d70]">
-            Hosted Bot Studio
+            Hosted Bot Studio · Free Bot Maker
           </span>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#141d30]">
-            {authMode === 'login' && step === 1 ? 'Welcome Back' : 'Create Your Own Bot'}
+            Create Your Own Bot
           </h1>
+          <p className="text-xs sm:text-sm text-[#4c607e] max-w-md mx-auto leading-relaxed">
+            Create your own branded 24/7 WhatsApp MD bot online in 5 simple steps — zero coding, zero VPS, and instant 8-digit pairing.
+          </p>
 
           {(authMode === 'signup' || step > 1) && (
             <div className="pt-2 space-y-1.5">
@@ -425,6 +428,7 @@ export default function CreateBotPage() {
 
               {step === 1 && authMode === 'login' && (
                 <form onSubmit={handleInlineLogin} className="space-y-3.5">
+                  <h2 className="text-base font-extrabold text-[#141d30]">Welcome Back — Sign In to Your Bot Studio</h2>
                   <div>
                     <label className="block text-xs font-bold text-[#3d506b] mb-1.5">Email Address</label>
                     <input
@@ -614,6 +618,104 @@ export default function CreateBotPage() {
             </>
           )}
         </div>
+
+        {/* Semantic SEO & AEO Guide for "Create Your Own Bot" */}
+        <article className="space-y-4 pt-2" aria-label="Create Your Own WhatsApp Bot Guide">
+          <section className="frosted-ios-card rounded-[24px] p-5 space-y-3" aria-labelledby="how-to-create-bot">
+            <h2 id="how-to-create-bot" className="text-base sm:text-lg font-black text-[#141d30]">
+              How to Create Your Own WhatsApp Bot in 5 Steps
+            </h2>
+            <p className="text-xs sm:text-sm text-[#4c607e] leading-relaxed">
+              BotMD Hosted Studio lets you create your own custom-branded WhatsApp Multi-Device (MD) bot website in under two minutes with zero coding, Termux, or VPS setup.
+            </p>
+            <ol className="space-y-2 text-xs sm:text-sm text-[#3d506b] list-decimal pl-5">
+              <li>
+                <strong className="text-[#141d30]">Claim Your @Username:</strong> Register a unique handle to get your own public pairing URL (<span className="font-mono text-[#0b8d70]">botmd.site/your-username</span>).
+              </li>
+              <li>
+                <strong className="text-[#141d30]">Brand Bot &amp; Owner Name:</strong> Set the bot title and owner name displayed across menus and status cards.
+              </li>
+              <li>
+                <strong className="text-[#141d30]">Set Owner WhatsApp Number:</strong> Bind your WhatsApp number for full admin and owner command privileges.
+              </li>
+              <li>
+                <strong className="text-[#141d30]">Upload Menu Artwork:</strong> Add a custom menu cover picture or skip to use the default theme.
+              </li>
+              <li>
+                <strong className="text-[#141d30]">Connect Channel &amp; Go Live:</strong> Attach your WhatsApp Channel link and publish your 24/7 cloud bot portal.
+              </li>
+            </ol>
+          </section>
+
+          <section className="frosted-ios-card rounded-[24px] p-5 space-y-3" aria-labelledby="why-create-bot">
+            <h2 id="why-create-bot" className="text-base sm:text-lg font-black text-[#141d30]">
+              Why Create Your Own Bot on BotMD?
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-[#455a76]">
+              <div className="glass-subpanel rounded-2xl p-3.5 space-y-1">
+                <h3 className="font-extrabold text-[#141d30] text-[13px]">Branded Bot Website</h3>
+                <p>Share your personal <span className="font-mono">botmd.site/@username</span> link so friends and users can pair using your branding.</p>
+              </div>
+              <div className="glass-subpanel rounded-2xl p-3.5 space-y-1">
+                <h3 className="font-extrabold text-[#141d30] text-[13px]">24/7 Cloud Uptime</h3>
+                <p>Powered by our multi-node cloud cluster so your bot stays active 24/7 even when your phone is offline.</p>
+              </div>
+              <div className="glass-subpanel rounded-2xl p-3.5 space-y-1">
+                <h3 className="font-extrabold text-[#141d30] text-[13px]">240+ Built-In Commands</h3>
+                <p>Includes AI chat, media downloaders, stickers, inline HTML5 games, channel tools, and group moderation.</p>
+              </div>
+              <div className="glass-subpanel rounded-2xl p-3.5 space-y-1">
+                <h3 className="font-extrabold text-[#141d30] text-[13px]">Private Admin Studio</h3>
+                <p>Update your bot name, owner number, menu picture, or channel link anytime from your studio dashboard.</p>
+              </div>
+            </div>
+          </section>
+
+          <section className="frosted-ios-card rounded-[24px] p-5 space-y-3" aria-labelledby="create-bot-faq">
+            <h2 id="create-bot-faq" className="text-base sm:text-lg font-black text-[#141d30]">
+              Create Your Own Bot — Frequently Asked Questions
+            </h2>
+            <dl className="space-y-3 text-xs sm:text-[13px]">
+              <div className="glass-subpanel rounded-2xl p-3.5 space-y-1">
+                <dt className="font-extrabold text-[#141d30]">How can I create my own WhatsApp bot for free?</dt>
+                <dd className="text-[#4c607e]">
+                  Use the 5-step studio form above on BotMD to claim a @username, configure your bot details, and publish your own free 24/7 WhatsApp MD bot site immediately.
+                </dd>
+              </div>
+              <div className="glass-subpanel rounded-2xl p-3.5 space-y-1">
+                <dt className="font-extrabold text-[#141d30]">Do I need coding, Termux, or a VPS to create my own bot?</dt>
+                <dd className="text-[#4c607e]">
+                  No coding, Termux, Heroku, or VPS server is required. BotMD handles cloud hosting, WebSockets, and multi-device persistence automatically.
+                </dd>
+              </div>
+              <div className="glass-subpanel rounded-2xl p-3.5 space-y-1">
+                <dt className="font-extrabold text-[#141d30]">What do I get after publishing my own bot on BotMD?</dt>
+                <dd className="text-[#4c607e]">
+                  You get your own public pairing URL (<span className="font-mono">botmd.site/your-username</span>) where anyone can pair via 8-digit code, plus a private Admin Studio (<span className="font-mono">/adminyour-username</span>) to manage your bot.
+                </dd>
+              </div>
+              <div className="glass-subpanel rounded-2xl p-3.5 space-y-1">
+                <dt className="font-extrabold text-[#141d30]">How do I connect WhatsApp after creating my bot?</dt>
+                <dd className="text-[#4c607e]">
+                  Open your published pair URL, enter your WhatsApp number with country code, and enter the 8-digit pairing code in WhatsApp &rarr; Linked Devices &rarr; Link with phone number instead.
+                </dd>
+              </div>
+              <div className="glass-subpanel rounded-2xl p-3.5 space-y-1">
+                <dt className="font-extrabold text-[#141d30]">Can I edit my bot settings later?</dt>
+                <dd className="text-[#4c607e]">
+                  Yes. Log in anytime on <span className="font-mono">/create</span> or open your Manage Studio panel to change your bot name, owner number, menu picture, and channel link.
+                </dd>
+              </div>
+            </dl>
+            <div className="pt-1 flex flex-wrap items-center justify-center gap-3 text-xs font-bold text-[#0b8d70]">
+              <Link href="/" className="hover:underline">Pair WhatsApp MD Bot</Link>
+              <span aria-hidden="true" className="text-[#8ea0b8]">&middot;</span>
+              <Link href="/mini" className="hover:underline">Sigma Mini Cloud</Link>
+              <span aria-hidden="true" className="text-[#8ea0b8]">&middot;</span>
+              <Link href="/press" className="hover:underline">Official Press &amp; Docs</Link>
+            </div>
+          </section>
+        </article>
       </div>
     </PortalShell>
   );

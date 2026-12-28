@@ -1,22 +1,23 @@
-# BotMD — Free 24/7 WhatsApp Bot & Multi-Device (MD) Bot
+# BotMD — Create Your Own WhatsApp Bot & Free 24/7 MD Bot Hosting
 
-> Official cloud pairing & hosting platform for **WhatsApp Bot**, **MD Bot**, **MR SAQIB MD**, and **Sigma Mini Bot**.
+> Official cloud pairing & bot-builder platform for **Create Your Own Bot**, **WhatsApp Bot**, **MD Bot**, **MR SAQIB MD**, and **Sigma Mini Bot**.
 
 ## Overview
 - **Primary URL:** https://www.botmd.site/
+- **Create Your Own Bot URL:** https://www.botmd.site/create
 - **Creator:** Muhammad Saqib (Mr Saqib · https://www.mrsaqib.me/)
-- **Cost:** Free (Zero VPS, Zero Termux, 24/7 Cloud Hosting)
-- **Architecture:** 49 Main Bot Cloud Nodes + 74 Sigma Mini Cloud Nodes (123 total active nodes) using Baileys Multi-Device WebSockets.
+- **Cost:** Free (Zero coding, Zero VPS, Zero Termux, 24/7 Cloud Hosting)
+- **Architecture:** 60 Main Bot Cloud Nodes + 20 Sigma Mini Cloud Nodes (80 total active nodes) using Baileys Multi-Device WebSockets.
 
 ## Key Pages
-- **Pair WhatsApp Bot / MD Bot:** https://www.botmd.site/ — Instant 8-digit Linked Devices pairing code & QR code for Main Bot (700+ commands) and Mini Bot.
-- **Create Branded Mini Bot:** https://www.botmd.site/create — Launch your own custom-branded WhatsApp MD Bot portal in 5 steps.
+- **Create Your Own WhatsApp Bot:** https://www.botmd.site/create — Build and publish your own custom-branded WhatsApp MD bot portal (`botmd.site/@username`), owner number, menu picture, and channel link in 5 simple steps.
+- **Pair WhatsApp Bot / MD Bot:** https://www.botmd.site/ — Instant 8-digit Linked Devices pairing code & QR code for Main Bot and Mini Bot.
 - **Sigma Mini Hub:** https://www.botmd.site/mini — Overview of the multi-tenant cloud WhatsApp Mini Bot engine.
-- **Referral & Giveaway:** https://www.botmd.site/referral — Invite friends to earn verified referral rewards and leaderboard prizes.
 - **Official Press Kit:** https://www.botmd.site/press — Verified brand facts, architecture specs, and editorial boilerplate for WhatsApp MD & BotMD.
 
 ## Core Capabilities
+- **Custom Bot Studio (`/create`):** Zero-code 5-step builder with personal `@username` pair page and `/admin<username>` management panel.
 - **AI Chat & Assistants:** Free `.ai` chat, weather, translation, and smart auto-replies.
 - **Media Downloaders:** YouTube MP3/MP4 (`.play`, `.ytmp4`), TikTok no-watermark (`.tt`), Instagram, Facebook.
-- **Group Moderation:** `.antilink`, `.tagall`, `.hidetag`, welcome cards, and admin automation.
-- **Sticker & Utility Tools:** Instant sticker maker, status saver, and 700+ plugins.
+- **Group Moderation & Games:** `.antilink`, `.tagall`, `.hidetag`, welcome cards, and inline HTML5 arcade games.
+- **Sticker & Utility Tools:** Instant sticker maker, status saver, channel auto-react, and hundreds of plugins.
