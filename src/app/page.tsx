@@ -259,51 +259,13 @@ export default function PairPage() {
     }
   }, [pairingCode, pairedNumber, pairedEngine, isConnected, countdown, cluster]);
 
-  // Ping Health & Latency for all 60 Cluster Nodes
-  useEffect(() => {
-    async function pingCluster() {
-      const keys = Object.keys(cluster);
-      const updated = { ...cluster };
-
-      await Promise.allSettled(
-        keys.map(async (k) => {
-          const node = { ...updated[k] };
-          const t0 = performance.now();
-          try {
-            const res = await fetch(`${node.url}/health`, { signal: AbortSignal.timeout(5000) });
-            const lat = Math.round(performance.now() - t0);
-            if (res.ok) {
-              const data = await res.json();
-              node.online = true;
-              node.ping = lat;
-              node.active = typeof data.activeSessions === 'number' ? data.activeSessions : (data.pairedSessions || 0);
-              node.maxSessions = typeof data.maxSessions === 'number' ? data.maxSessions : 10;
-              node.mem = typeof data.memoryUsageMb === 'number' ? data.memoryUsageMb : 0;
-            } else {
-              node.online = false;
-            }
-          } catch (_) {
-            node.online = false;
-          }
-          updated[k] = node;
-        })
-      );
-
-      setCluster({ ...updated });
-    }
-
-    pingCluster();
-    const interval = setInterval(pingCluster, 18000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // Ping Health & Active Slots for all Mini Bot Cluster Servers directly from Browser (ZERO Vercel Fluid Compute!)
+  // Ping Health & Latency for all Cluster Nodes in controlled batches after initial paint
   useEffect(() => {
     let active = true;
-    async function pingMiniCluster() {
-      const keys = Object.keys(MINI_CLUSTER_CONFIG);
-      const updated: Record<string, MiniClusterNode> = { ...MINI_CLUSTER_CONFIG };
-      const BATCH_SIZE = 16;
+    async function pingCluster() {
+      const keys = Object.keys(CLUSTER_CONFIG);
+      const updated: Record<string, ClusterNode> = { ...CLUSTER_CONFIG };
+      const BATCH_SIZE = 12;
 
       for (let i = 0; i < keys.length; i += BATCH_SIZE) {
         if (!active) return;
@@ -313,7 +275,61 @@ export default function PairPage() {
             const node = { ...updated[k] };
             const t0 = performance.now();
             try {
-              const res = await fetch(`${node.url}/health`, { signal: AbortSignal.timeout(4500) });
+              const res = await fetch(`${node.url}/health`, { signal: AbortSignal.timeout(4000) });
+              const lat = Math.round(performance.now() - t0);
+              if (res.ok) {
+                const data = await res.json();
+                node.online = true;
+                node.ping = lat;
+                node.active = typeof data.activeSessions === 'number' ? data.activeSessions : (data.pairedSessions || 0);
+                node.maxSessions = typeof data.maxSessions === 'number' ? data.maxSessions : 10;
+                node.mem = typeof data.memoryUsageMb === 'number' ? data.memoryUsageMb : 0;
+              } else {
+                node.online = false;
+              }
+            } catch (_) {
+              node.online = false;
+            }
+            updated[k] = node;
+          })
+        );
+      }
+
+      if (active) {
+        setCluster({ ...updated });
+      }
+    }
+
+    const startTimer = setTimeout(() => {
+      if (active) void pingCluster();
+    }, 350);
+    const interval = setInterval(() => {
+      if (active) void pingCluster();
+    }, 25000);
+    return () => {
+      active = false;
+      clearTimeout(startTimer);
+      clearInterval(interval);
+    };
+  }, []);
+
+  // Ping Health & Active Slots for all Mini Bot Cluster Servers directly from Browser (ZERO Vercel Fluid Compute!)
+  useEffect(() => {
+    let active = true;
+    async function pingMiniCluster() {
+      const keys = Object.keys(MINI_CLUSTER_CONFIG);
+      const updated: Record<string, MiniClusterNode> = { ...MINI_CLUSTER_CONFIG };
+      const BATCH_SIZE = 12;
+
+      for (let i = 0; i < keys.length; i += BATCH_SIZE) {
+        if (!active) return;
+        const batch = keys.slice(i, i + BATCH_SIZE);
+        await Promise.allSettled(
+          batch.map(async (k) => {
+            const node = { ...updated[k] };
+            const t0 = performance.now();
+            try {
+              const res = await fetch(`${node.url}/health`, { signal: AbortSignal.timeout(4000) });
               const lat = Math.round(performance.now() - t0);
               if (res.ok) {
                 const d = await res.json().catch(() => null);
@@ -347,16 +363,24 @@ export default function PairPage() {
       }
     }
 
-    pingMiniCluster();
-    if (botEngine === 'mini' || activeClusterView === 'mini') {
-      const miniInterval = setInterval(pingMiniCluster, 35000);
+    const isMiniActive = botEngine === 'mini' || activeClusterView === 'mini';
+    const initialTimer = setTimeout(() => {
+      if (active) void pingMiniCluster();
+    }, isMiniActive ? 150 : 1800);
+
+    if (isMiniActive) {
+      const miniInterval = setInterval(() => {
+        if (active) void pingMiniCluster();
+      }, 35000);
       return () => {
         active = false;
+        clearTimeout(initialTimer);
         clearInterval(miniInterval);
       };
     }
     return () => {
       active = false;
+      clearTimeout(initialTimer);
     };
   }, [botEngine, activeClusterView]);
 

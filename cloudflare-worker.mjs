@@ -19,12 +19,27 @@ async function fetchStaticHtml(env, request, assetPath) {
   const url = new URL(request.url);
   url.pathname = assetPath;
   url.search = '';
-  const assetReq = new Request(url.toString(), { method: 'GET', headers: request.headers });
-  const res = await env.ASSETS.fetch(assetReq);
+  let res = await env.ASSETS.fetch(new Request(url.toString(), { method: 'GET', headers: request.headers }));
+
+  // Follow internal html_handling redirects (e.g. .html -> clean path) inside Worker instead of leaking 307/308
+  for (let i = 0; i < 2 && (res.status === 307 || res.status === 308); i++) {
+    const loc = res.headers.get('location');
+    if (!loc) break;
+    const nextUrl = new URL(loc, url);
+    if (nextUrl.origin !== url.origin) break;
+    res = await env.ASSETS.fetch(new Request(nextUrl.toString(), { method: 'GET', headers: request.headers }));
+  }
+
   const headers = new Headers(res.headers);
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('X-Frame-Options', 'SAMEORIGIN');
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  headers.set(
+    'Cache-Control',
+    assetPath.startsWith('/404')
+      ? 'public, max-age=60, s-maxage=300'
+      : 'public, max-age=120, s-maxage=600, stale-while-revalidate=86400'
+  );
   return new Response(res.body, { status: res.status, headers });
 }
 
@@ -88,20 +103,20 @@ export default {
       }
     }
 
-    // 3. Dynamic SPA shell rewrites matching vercel.json
+    // 3. Dynamic SPA shell rewrites matching vercel.json (clean paths avoid 307 auto-trailing-slash hops)
     if (/^\/admin\/[a-zA-Z0-9_-]{3,24}\/?$/i.test(pathname) || /^\/admin[a-zA-Z0-9_-]{3,24}\/?$/i.test(pathname)) {
-      return fetchStaticHtml(env, request, '/admin-panel.html');
+      return fetchStaticHtml(env, request, '/admin-panel');
     }
 
     if (/^\/r\/[a-zA-Z0-9_-]{3,24}\/?$/i.test(pathname)) {
-      return fetchStaticHtml(env, request, '/r.html');
+      return fetchStaticHtml(env, request, '/r');
     }
 
     const singleSeg = pathname.match(/^\/([a-zA-Z0-9_-]{3,24})\/?$/);
     if (singleSeg && !RESERVED_SLUGS.has(singleSeg[1].toLowerCase())) {
-      return fetchStaticHtml(env, request, '/bot.html');
+      return fetchStaticHtml(env, request, '/bot');
     }
 
-    return fetchStaticHtml(env, request, '/404.html');
+    return fetchStaticHtml(env, request, '/404');
   }
 };
