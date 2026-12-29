@@ -107,12 +107,40 @@ try {
   }
   fs.writeFileSync(
     path.join(outDir, '_redirects'),
-    '/admin/* /admin-panel.html 200\n/r/* /r.html 200\n',
+    '/admin/* /admin-panel 200\n/r/* /r 200\n',
     'utf8'
   );
   fs.writeFileSync(
     path.join(outDir, '_headers'),
-    '/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: SAMEORIGIN\n  Referrer-Policy: strict-origin-when-cross-origin\n\n/_next/static/*\n  Cache-Control: public, max-age=31536000, immutable\n',
+    [
+      '/*',
+      '  X-Content-Type-Options: nosniff',
+      '  X-Frame-Options: SAMEORIGIN',
+      '  Referrer-Policy: strict-origin-when-cross-origin',
+      '  Cache-Control: public, max-age=120, s-maxage=600, stale-while-revalidate=86400',
+      '',
+      '/_next/static/*',
+      '  Cache-Control: public, max-age=31536000, immutable',
+      '',
+      '/*.png',
+      '  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000',
+      '',
+      '/*.jpg',
+      '  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000',
+      '',
+      '/*.webp',
+      '  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000',
+      '',
+      '/*.svg',
+      '  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000',
+      '',
+      '/*.ico',
+      '  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000',
+      '',
+      '/*.txt',
+      '  Cache-Control: public, max-age=3600, s-maxage=86400',
+      ''
+    ].join('\n'),
     'utf8'
   );
 } catch (cfErr) {
