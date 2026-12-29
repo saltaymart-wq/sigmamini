@@ -705,3 +705,72 @@ input {
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(226, 232, 240, 0.9);
 }
+
+/* Happy New Year 2027 Festive Accents & Blended Hero Emblem */
+@keyframes nyShimmer {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes nySparkleFloat {
+  0%, 100% { transform: translateY(0px) scale(1); opacity: 0.78; }
+  50% { transform: translateY(-5px) scale(1.16); opacity: 1; }
+}
+
+@keyframes nyEmblemFloat {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-4px) scale(1.012); }
+}
+
+.ny-banner {
+  background: linear-gradient(120deg, #0f172a 0%, #1e1b4b 35%, #311042 70%, #0f172a 100%);
+  background-size: 200% 200%;
+  animation: nyShimmer 8s ease infinite;
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 10px 26px -6px rgba(245, 158, 11, 0.25), inset 0 1px 2px rgba(254, 243, 199, 0.22);
+}
+
+.ny-gold-text {
+  background: linear-gradient(90deg, #fde68a 0%, #fbbf24 35%, #f472b6 70%, #fde68a 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: nyShimmer 5s linear infinite;
+}
+
+.ny-sparkle {
+  animation: nySparkleFloat 2.8s ease-in-out infinite;
+}
+
+.suite-3n1-card {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.96) 0%, rgba(17, 24, 39, 0.94) 55%, rgba(6, 78, 59, 0.92) 100%);
+  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  box-shadow: 0 14px 30px -8px rgba(15, 23, 42, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.14);
+}
+
+.ny-hero-emblem-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+}
+
+.ny-hero-emblem {
+  background: transparent;
+  filter: drop-shadow(0 12px 22px rgba(180, 120, 40, 0.22)) drop-shadow(0 3px 6px rgba(15, 23, 42, 0.14));
+  animation: nyEmblemFloat 4.6s ease-in-out infinite;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-banner,
+  .ny-gold-text,
+  .ny-sparkle,
+  .ny-hero-emblem {
+    animation: none !important;
+  }
+}
