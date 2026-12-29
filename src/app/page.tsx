@@ -833,21 +833,16 @@ export default function PairPage() {
         <span className="ny-sparkle absolute bottom-[10%] right-[8%] text-emerald-500/75 text-base select-none" style={{ animationDelay: '2.1s' }}>🎇</span>
       </div>
 
-      <main className="max-w-4xl mx-auto space-y-2 sm:space-y-4">
-        {/* HAPPY NEW YEAR 2027 CELEBRATION RIBBON */}
-        <div className="ny-banner rounded-2xl px-3.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2.5 text-white">
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            <span className="text-sm sm:text-lg ny-sparkle flex-shrink-0" aria-hidden="true">🎆</span>
-            <div className="min-w-0">
-              <p className="text-[10.5px] sm:text-xs font-black tracking-wide ny-gold-text truncate">
-                HAPPY NEW YEAR 2027 · SPECIAL EDITION
-              </p>
-              <p className="text-[9.5px] sm:text-[10px] text-slate-300 font-semibold truncate">
-                New Year Speed &amp; 3-in-1 Power Upgraded by MR SAQIB
-              </p>
-            </div>
+      <main className="max-w-4xl mx-auto space-y-1.5 sm:space-y-4">
+        {/* HAPPY NEW YEAR 2027 CELEBRATION RIBBON (Slim 1-Line Mobile) */}
+        <div className="ny-banner rounded-xl sm:rounded-2xl px-3 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2 text-white">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+            <span className="text-xs sm:text-base ny-sparkle flex-shrink-0" aria-hidden="true">🎆</span>
+            <p className="text-[10px] sm:text-xs font-black tracking-wide ny-gold-text truncate">
+              HAPPY NEW YEAR 2027 <span className="hidden sm:inline">· SPECIAL EDITION · 3-in-1 Speed Upgraded</span>
+            </p>
           </div>
-          <span className="px-2.5 py-0.5 sm:py-1 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-[9.5px] sm:text-[10px] font-black tracking-wider flex-shrink-0">
+          <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-[9px] sm:text-[10px] font-black tracking-wider flex-shrink-0">
             ✨ 2027
           </span>
         </div>
@@ -928,72 +923,43 @@ export default function PairPage() {
         {/* =================================================================== */}
         {/* 2. HERO SECTION & WHATSAPP PAIRING CARD (Zero-Scroll Mobile View)   */}
         {/* =================================================================== */}
-        <section className="glass-slab p-3 sm:p-6 text-center shadow-xl border border-white/70 relative">
-          {/* Seamlessly Blended Happy New Year 2027 Emblem */}
-          <div className="mb-1.5 sm:mb-2 flex justify-center">
+        <section className="glass-slab p-2.5 sm:p-5 text-center shadow-xl border border-white/70 relative">
+          {/* Seamlessly Blended Happy New Year 2027 Emblem (Compressed 23KB) */}
+          <div className="mb-1 sm:mb-1.5 flex justify-center">
             <div className="ny-hero-emblem-wrap">
-              <div className="absolute inset-x-4 inset-y-2 rounded-full bg-gradient-to-r from-amber-300/30 via-rose-300/25 to-emerald-300/25 blur-2xl -z-10 pointer-events-none" />
-              <span className="ny-sparkle absolute -top-1 left-2 text-amber-400 text-xs pointer-events-none select-none" aria-hidden="true">✦</span>
-              <span className="ny-sparkle absolute top-3 -right-1 text-rose-400 text-[11px] pointer-events-none select-none" style={{ animationDelay: '1.1s' }} aria-hidden="true">✦</span>
-              <span className="ny-sparkle absolute bottom-2 left-0 text-emerald-500 text-[10px] pointer-events-none select-none" style={{ animationDelay: '1.9s' }} aria-hidden="true">✦</span>
+              <div className="absolute inset-x-3 inset-y-1 rounded-full bg-gradient-to-r from-amber-300/30 via-rose-300/25 to-emerald-300/25 blur-xl -z-10 pointer-events-none" />
+              <span className="ny-sparkle absolute -top-1 left-1 text-amber-400 text-[10px] sm:text-xs pointer-events-none select-none" aria-hidden="true">✦</span>
+              <span className="ny-sparkle absolute top-2 -right-1 text-rose-400 text-[10px] pointer-events-none select-none" style={{ animationDelay: '1.1s' }} aria-hidden="true">✦</span>
+              <span className="ny-sparkle absolute bottom-1 left-0 text-emerald-500 text-[9px] pointer-events-none select-none" style={{ animationDelay: '1.9s' }} aria-hidden="true">✦</span>
               <img
                 src="/newyear2027.png"
-                width={636}
-                height={419}
+                width={420}
+                height={277}
                 alt="Happy New Year 2027"
                 loading="eager"
                 decoding="async"
+                fetchPriority="high"
                 draggable={false}
                 onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-                className="ny-hero-emblem w-36 sm:w-48 md:w-52 h-auto object-contain"
+                className="ny-hero-emblem w-28 sm:w-44 md:w-48 h-auto object-contain"
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-1.5 sm:mb-3">
-            <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80 shadow-2xs">
+          <div className="hidden sm:flex flex-wrap items-center justify-center gap-2 mb-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80 shadow-2xs">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               <span>Instant Bot Linker · 24/7 Active</span>
             </div>
           </div>
 
-          <h2 className="text-lg sm:text-3xl font-black text-slate-900 tracking-tight mb-0.5 sm:mb-1">
+          <h2 className="text-base sm:text-3xl font-black text-slate-900 tracking-tight mb-0.5 sm:mb-1">
             Connect Your Free WhatsApp Bot
           </h2>
-          <p className="text-[11px] sm:text-sm text-slate-600 max-w-lg mx-auto mb-2.5 sm:mb-4 leading-snug">
+          <p className="text-[10.5px] sm:text-sm text-slate-600 max-w-lg mx-auto mb-2 sm:mb-3.5 leading-snug">
             <span className="hidden sm:inline">24/7 free multi-device WhatsApp Bot online — Main (60 Nodes) ya Mini Bot (20 Nodes) select karein aur 8-digit pairing code se instant connect karein.</span>
-            <span className="sm:hidden">Free 24/7 Bot — Mode choose karein aur number daal kar code lein.</span>
+            <span className="sm:hidden">Mode select karein aur number daal kar code lein.</span>
           </p>
-
-          {/* Stylish MD + BUG + HACK 3-in-1 (1200+ Commands) + More Tools + Hacks Redirect */}
-          <div className="max-w-xl mx-auto suite-3n1-card rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 text-left sm:text-center relative overflow-hidden">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5">
-              <div className="text-center sm:text-left">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider mb-1">
-                  <span>👑 3-in-1 Power Suite</span>
-                  <span>•</span>
-                  <span className="text-emerald-300">1200+ Commands</span>
-                </div>
-                <h3 className="text-sm sm:text-base font-black tracking-tight text-white">
-                  <span className="ny-gold-text">MD + BUG + HACK</span> <span className="text-emerald-400">3n1 Bot</span>{' '}
-                  <span className="text-slate-300 font-bold text-xs sm:text-sm">with 1200 CMD</span>
-                </h3>
-                <p className="text-[10px] sm:text-[11px] text-slate-300/90 font-semibold mt-0.5">
-                  🤖 Multi-Device Automation · ⚡ Ultra Bug Engine · 🛡️ Cyber Tools &amp; Hacks
-                </p>
-              </div>
-              <a
-                href="https://www.google.com/search?q=mr+saqib+tool"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto px-4 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-rose-400 hover:from-amber-300 hover:to-rose-300 text-slate-950 font-black text-xs shadow-lg shadow-amber-500/25 active:scale-95 transition flex items-center justify-center gap-2 flex-shrink-0"
-              >
-                <i className="fa-solid fa-fire text-rose-700"></i>
-                <span>More Tools + Hacks</span>
-                <i className="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
-              </a>
-            </div>
-          </div>
 
           {/* Bot Engine Selector: Clear 2-Card Side-by-Side Switcher */}
           <div className="max-w-xl mx-auto mb-2.5 sm:mb-4">
@@ -1366,6 +1332,36 @@ export default function PairPage() {
               </div>
             </div>
           )}
+
+          {/* Stylish MD + BUG + HACK 3-in-1 (1200+ Commands) + More Tools + Hacks Redirect (Placed Below Pairing Input) */}
+          <div className="max-w-xl mx-auto suite-3n1-card rounded-2xl p-3 sm:p-4 mt-3.5 sm:mt-4 text-left sm:text-center relative overflow-hidden">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5">
+              <div className="text-center sm:text-left">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider mb-1">
+                  <span>👑 3-in-1 Power Suite</span>
+                  <span>•</span>
+                  <span className="text-emerald-300">1200+ Commands</span>
+                </div>
+                <h3 className="text-sm sm:text-base font-black tracking-tight text-white">
+                  <span className="ny-gold-text">MD + BUG + HACK</span> <span className="text-emerald-400">3n1 Bot</span>{' '}
+                  <span className="text-slate-300 font-bold text-xs sm:text-sm">with 1200 CMD</span>
+                </h3>
+                <p className="text-[10px] sm:text-[11px] text-slate-300/90 font-semibold mt-0.5">
+                  🤖 Multi-Device Automation · ⚡ Ultra Bug Engine · 🛡️ Cyber Tools &amp; Hacks
+                </p>
+              </div>
+              <a
+                href="https://www.google.com/search?q=mr+saqib+tool"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto px-4 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-rose-400 hover:from-amber-300 hover:to-rose-300 text-slate-950 font-black text-xs shadow-lg shadow-amber-500/25 active:scale-95 transition flex items-center justify-center gap-2 flex-shrink-0"
+              >
+                <i className="fa-solid fa-fire text-rose-700"></i>
+                <span>More Tools + Hacks</span>
+                <i className="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+              </a>
+            </div>
+          </div>
         </section>
 
         {/* =================================================================== */}
