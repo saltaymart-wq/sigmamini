@@ -7,6 +7,16 @@ const stashDir = path.join(rootDir, '.static-build-stash');
 const nextDir = path.join(rootDir, '.next');
 const outDir = path.join(rootDir, 'out');
 
+// Avoid redundant double-build when CI already ran `npm run build:static` right before `wrangler deploy`
+if (
+  process.env.WRANGLER_COMMAND === 'deploy' &&
+  fs.existsSync(path.join(outDir, 'index.html')) &&
+  fs.existsSync(path.join(outDir, '_headers'))
+) {
+  console.log('[build-static] ./out already built for deploy — skipping duplicate build.');
+  process.exit(0);
+}
+
 const targets = [
   {
     src: path.join(rootDir, 'src', 'app', 'api'),
@@ -87,6 +97,26 @@ try {
 
 if (buildStatus !== 0) {
   process.exit(buildStatus);
+}
+
+// Generate Cloudflare Pages helpers in ./out alongside Cloudflare Worker support
+try {
+  const botHtml = path.join(outDir, 'bot.html');
+  if (fs.existsSync(botHtml)) {
+    fs.copyFileSync(botHtml, path.join(outDir, '200.html'));
+  }
+  fs.writeFileSync(
+    path.join(outDir, '_redirects'),
+    '/admin/* /admin-panel.html 200\n/r/* /r.html 200\n',
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(outDir, '_headers'),
+    '/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: SAMEORIGIN\n  Referrer-Policy: strict-origin-when-cross-origin\n\n/_next/static/*\n  Cache-Control: public, max-age=31536000, immutable\n',
+    'utf8'
+  );
+} catch (cfErr) {
+  console.warn('[build-static] Cloudflare asset metadata warning:', cfErr?.message || cfErr);
 }
 
 console.log('[build-static] Static export ready in ./out (all server API routes restored).');

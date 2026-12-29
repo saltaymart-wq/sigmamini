@@ -5,6 +5,8 @@ export const RESERVED_SLUGS = new Set([
   'og-image', 'og-imagepng', 'bot', 'mini', 'referral', 'giveaway', 'press', 'r'
 ]);
 
+const DEFAULT_RAILWAY_API_BASE = 'https://sigmamini-production.up.railway.app';
+
 const CONFIGURED_API_BASE = (() => {
   const raw = (process.env.NEXT_PUBLIC_API_BASE_URL || '')
     .trim()
@@ -20,15 +22,27 @@ const CONFIGURED_API_BASE = (() => {
 })();
 
 export function getApiBaseUrl(): string {
-  return CONFIGURED_API_BASE;
+  if (CONFIGURED_API_BASE) return CONFIGURED_API_BASE;
+  if (typeof window !== 'undefined') {
+    const host = (window.location.hostname || '').toLowerCase();
+    const isLocalOrRailway =
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.endsWith('.up.railway.app');
+    if (!isLocalOrRailway) {
+      return DEFAULT_RAILWAY_API_BASE;
+    }
+  }
+  return '';
 }
 
 export function apiUrl(path: string): string {
   const raw = String(path || '').trim();
-  if (!raw) return CONFIGURED_API_BASE || '/';
+  const base = getApiBaseUrl();
+  if (!raw) return base || '/';
   if (/^https?:\/\//i.test(raw)) return raw;
   const cleanPath = raw.startsWith('/') ? raw : `/${raw}`;
-  return CONFIGURED_API_BASE ? `${CONFIGURED_API_BASE}${cleanPath}` : cleanPath;
+  return base ? `${base}${cleanPath}` : cleanPath;
 }
 
 export function normalizeClientUsername(raw: unknown): string {

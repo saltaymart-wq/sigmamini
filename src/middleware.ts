@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 const ALLOWED_EXACT_ORIGINS = new Set([
   'https://www.botmd.site',
   'https://botmd.site',
+  'https://www.botme.site',
+  'https://botme.site',
   'https://sigmamini.vercel.app',
   'http://localhost:3000',
   'http://localhost:3005',
@@ -30,6 +32,12 @@ function resolveAllowedOrigin(origin: string | null): string {
     return normalized;
   }
   if (/^https:\/\/sigmamini(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(normalized)) {
+    return normalized;
+  }
+  if (/^https:\/\/[a-z0-9-]+\.pages\.dev$/i.test(normalized)) {
+    return normalized;
+  }
+  if (/^https:\/\/(?:sigmamini|botmd|botme|saqib)[a-z0-9-]*\.[a-z0-9-]+\.workers\.dev$/i.test(normalized)) {
     return normalized;
   }
   return '';
