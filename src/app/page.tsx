@@ -1264,34 +1264,6 @@ export default function PairPage() {
                   </span>
                 </div>
               )}
-
-              {/* 4-Step Flow Guide */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 mt-2 border-t border-slate-200/70 text-center">
-                <div className="py-1.5 px-2 rounded-lg bg-white/70 border border-slate-200/70 shadow-2xs">
-                  <span className="text-[8.5px] font-bold text-slate-400 uppercase tracking-wider block">Step 1</span>
-                  <span className="text-[10.5px] sm:text-[11px] font-extrabold text-slate-800 block truncate">
-                    Enter Number
-                  </span>
-                </div>
-                <div className="py-1.5 px-2 rounded-lg bg-white/70 border border-slate-200/70 shadow-2xs">
-                  <span className="text-[8.5px] font-bold text-slate-400 uppercase tracking-wider block">Step 2</span>
-                  <span className="text-[10.5px] sm:text-[11px] font-extrabold text-slate-800 block truncate">
-                    Tap &quot;Get Code&quot;
-                  </span>
-                </div>
-                <div className="py-1.5 px-2 rounded-lg bg-white/70 border border-slate-200/70 shadow-2xs">
-                  <span className="text-[8.5px] font-bold text-slate-400 uppercase tracking-wider block">Step 3</span>
-                  <span className="text-[10.5px] sm:text-[11px] font-extrabold text-slate-800 block truncate">
-                    Open WhatsApp
-                  </span>
-                </div>
-                <div className="py-1.5 px-2 rounded-lg bg-white/70 border border-slate-200/70 shadow-2xs">
-                  <span className="text-[8.5px] font-bold text-slate-400 uppercase tracking-wider block">Step 4</span>
-                  <span className="text-[10.5px] sm:text-[11px] font-extrabold text-slate-800 block truncate">
-                    Link Device
-                  </span>
-                </div>
-              </div>
             </div>
           )}
 
@@ -1333,8 +1305,8 @@ export default function PairPage() {
             </div>
           )}
 
-          {/* Stylish MD + BUG + HACK 3-in-1 (1200+ Commands) + More Tools + Hacks Redirect (Placed Below Pairing Input) */}
-          <div className="max-w-xl mx-auto suite-3n1-card rounded-2xl p-3 sm:p-4 mt-3.5 sm:mt-4 text-left sm:text-center relative overflow-hidden">
+          {/* Stylish MD + BUG + HACK 3-in-1 (1200+ Commands) + More Tools + Hacks Redirect (Directly Below Pairing Form) */}
+          <div className="max-w-xl mx-auto suite-3n1-card rounded-2xl p-3 sm:p-4 mt-3 sm:mt-4 text-left sm:text-center relative overflow-hidden">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5">
               <div className="text-center sm:text-left">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider mb-1">
@@ -1360,6 +1332,34 @@ export default function PairPage() {
                 <span>More Tools + Hacks</span>
                 <i className="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
               </a>
+            </div>
+          </div>
+
+          {/* 4-Step Flow Guide (Moved Below 3-in-1 Suite Card) */}
+          <div className="max-w-xl mx-auto grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 mt-3 border-t border-slate-200/70 text-center">
+            <div className="py-1.5 px-2 rounded-lg bg-white/70 border border-slate-200/70 shadow-2xs">
+              <span className="text-[8.5px] font-bold text-slate-400 uppercase tracking-wider block">Step 1</span>
+              <span className="text-[10.5px] sm:text-[11px] font-extrabold text-slate-800 block truncate">
+                Enter Number
+              </span>
+            </div>
+            <div className="py-1.5 px-2 rounded-lg bg-white/70 border border-slate-200/70 shadow-2xs">
+              <span className="text-[8.5px] font-bold text-slate-400 uppercase tracking-wider block">Step 2</span>
+              <span className="text-[10.5px] sm:text-[11px] font-extrabold text-slate-800 block truncate">
+                Tap &quot;Get Code&quot;
+              </span>
+            </div>
+            <div className="py-1.5 px-2 rounded-lg bg-white/70 border border-slate-200/70 shadow-2xs">
+              <span className="text-[8.5px] font-bold text-slate-400 uppercase tracking-wider block">Step 3</span>
+              <span className="text-[10.5px] sm:text-[11px] font-extrabold text-slate-800 block truncate">
+                Open WhatsApp
+              </span>
+            </div>
+            <div className="py-1.5 px-2 rounded-lg bg-white/70 border border-slate-200/70 shadow-2xs">
+              <span className="text-[8.5px] font-bold text-slate-400 uppercase tracking-wider block">Step 4</span>
+              <span className="text-[10.5px] sm:text-[11px] font-extrabold text-slate-800 block truncate">
+                Link Device
+              </span>
             </div>
           </div>
         </section>
